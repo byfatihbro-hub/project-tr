@@ -1,0 +1,9 @@
+[
+  { "id": "asfalt",        "name": "Asfalt",          "price": 30, "css": "linear-gradient(135deg,#1c1f26,#2c313c 50%,#14161b)" },
+  { "id": "kis_gecesi",    "name": "Kış Gecesi",      "price": 40, "css": "linear-gradient(180deg,#050a1c 0%,#16306e 70%,#2b5aa8 100%)" },
+  { "id": "dag_gundogumu", "name": "Dağ Gündoğumu",   "price": 60, "css": "linear-gradient(180deg,#2c3e70 0%,#e8745a 60%,#ffd27a 100%)" },
+  { "id": "neon_sehir",    "name": "Neon Şehir",      "price": 60, "css": "linear-gradient(135deg,#1b0036 0%,#4a0072 45%,#ff2a8a 100%)" },
+  { "id": "buz_mavisi",    "name": "Buz Mavisi",      "price": 80, "css": "linear-gradient(160deg,#dff6ff 0%,#7cc8ff 50%,#2563eb 100%)" },
+  { "id": "festival_aurora", "name": "Festival Aurora", "price": 90, "event": "kis2026", "css": "linear-gradient(180deg,#02101f 0%,#0b5d6b 45%,#38e8a8 75%,#7b5cff 100%)" },
+  { "id": "kis_kupa",      "name": "Kış Festivali Kupası", "price": 0, "reward": true, "css": "linear-gradient(135deg,#3a2a00 0%,#ffd54a 45%,#fff3b0 55%,#7cc8ff 100%)" }
+]
