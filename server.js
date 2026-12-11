@@ -21,7 +21,10 @@ const userSessionSchema = new mongoose.Schema({
     socketId: { type: String, required: true },
     points: { type: Number, default: 100 }, // Başlangıç hediyesi minik puan
     inventory: { type: Array, default: [] }, // Koleksiyona düşen arabalar
-    lastSeen: { type: Date, default: Date.now }
+    lastSeen: { type: Date, default: Date.now },
+    lastDaily: { type: String, default: '' },     // son günlük ödül günü (Türkiye saati, YYYY-AA-GG)
+    streak: { type: Number, default: 0 },         // üst üste giriş günü
+    tougeCleared: { type: Number, default: 0 }    // Kış Touge'da yenilen rakip sayısı (sunucuda tutulur)
 });
 const UserSession = mongoose.models.UserSession || mongoose.model('UserSession', userSessionSchema);
 
@@ -44,7 +47,20 @@ async function broadcastGroups() {
     io.emit('update_groups', groups);
 }
 
-mongoose.connect('mongodb+srv://fatih:fatih123@cluster0.shfpkht.mongodb.net/project-tr?retryWrites=true&w=majority')
+// 🔐 Gizli bilgiler Render > Environment kısmından gelir (yoksa eski değer kullanılır)
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://fatih:fatih123@cluster0.shfpkht.mongodb.net/project-tr?retryWrites=true&w=majority';
+const ADMIN_PIN = process.env.ADMIN_PIN || '';   // boşsa PIN ile admin olma ve /puan komutu KAPALI
+
+// 🎁 Günlük giriş ödülleri (7 günlük döngü) ve Kış Touge ödülleri
+const DAILY_REWARDS = [5, 6, 8, 10, 12, 15, 25];
+const TOUGE_REWARD = [2, 3, 4, 6, 8, 12];                // rakip sırasına göre
+const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46];         // saniye: bundan hızlı bitiş = hile sayılır
+const DAILY_POINT_LIMIT = 40;                            // oyundan günde en fazla kazanılabilecek puan
+const dailyPts = {};
+const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+
+mongoose.connect(MONGODB_URI)
     .then(async () => {
         console.log('MongoDB Atlas bağlantısı başarılı! 🟢');
         
@@ -61,9 +77,6 @@ mongoose.connect('mongodb+srv://fatih:fatih123@cluster0.shfpkht.mongodb.net/proj
     }).catch(err => console.error('MongoDB bağlantı hatası:', err));
 
 app.use(express.static('public'));
-
-const DAILY_POINT_LIMIT = 40;
-const dailyPts = {};
 
 io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
@@ -107,7 +120,7 @@ io.on('connection', async (socket) => {
             }
 
             socket.username = username;
-            callback({ success: true, points: user.points, inventory: user.inventory });
+            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, streak: user.streak || 0 });
             broadcastActiveUsers();
         } catch (err) {
             console.error('Kullanıcı kaydedilemedi:', err);
@@ -152,33 +165,94 @@ io.on('connection', async (socket) => {
         }
     });
 
-    // 🎮 MİNİ OYUN PUAN KAZANMA (güvenli: tek seferde en fazla 15, günde en fazla 40, 40 sn'de bir)
-    socket.on('add_points', async (earnedPoints, cb) => {
+    // 🎮 ESKİ 'add_points' (herkes kendine puan yazabiliyordu) -> KAPATILDI
+    socket.on('add_points', (earnedPoints, cb) => {
+        if (typeof cb === 'function') cb({ success: false, message: 'Bu yöntem güvenlik için kapatıldı.' });
+    });
+
+    // 🏁 KIŞ TOUGE: yarış başlangıcı (sunucu süreyi ölçer)
+    socket.on('touge_start', async (stage, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
         if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
-        const pts = Math.floor(Number(earnedPoints));
-        if (!Number.isFinite(pts) || pts < 1 || pts > 15) return reply({ success: false, message: 'Geçersiz puan.' });
-        const now = Date.now();
-        if (socket.lastPtsAt && now - socket.lastPtsAt < 40000) return reply({ success: false, message: 'Çok hızlı! Biraz bekle.' });
-        const day = new Date().toISOString().slice(0, 10);
-        const rec = dailyPts[socket.username] && dailyPts[socket.username].day === day ? dailyPts[socket.username] : { day: day, total: 0 };
-        const left = DAILY_POINT_LIMIT - rec.total;
-        if (left <= 0) return reply({ success: false, message: 'Bugünkü puan limitin doldu, yarın tekrar gel!' });
-        const give = Math.min(pts, left);
+        stage = Math.floor(Number(stage));
+        if (!Number.isInteger(stage) || stage < 0 || stage >= TOUGE_REWARD.length) return reply({ success: false });
         try {
-            let user = await UserSession.findOne({ username: socket.username });
-            if (user) {
-                user.points += give;
-                await user.save();
-                rec.total += give;
-                dailyPts[socket.username] = rec;
-                socket.lastPtsAt = now;
-                broadcastActiveUsers();
-                reply({ success: true, added: give, left: DAILY_POINT_LIMIT - rec.total });
-            }
-        } catch (err) {
-            console.error('Puan eklenemedi:', err);
-        }
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            const cleared = u.tougeCleared || 0;
+            if (stage > cleared) return reply({ success: false, cleared: cleared, message: 'Bu rakibin kilidi henüz açılmadı.' });
+            socket.tougeRun = { stage: stage, t: Date.now() };
+            reply({ success: true, cleared: cleared });
+        } catch (err) { console.error('touge_start hatası:', err); reply({ success: false }); }
+    });
+
+    // 🏁 KIŞ TOUGE: yarış bitişi (puanı sunucu hesaplar, istemci sadece "kazandım" der)
+    socket.on('touge_finish', async (data, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        const run = socket.tougeRun; socket.tougeRun = null;
+        if (!socket.username || !run || !data || Number(data.stage) !== run.stage) return reply({ success: false, message: 'Yarış kaydı bulunamadı.' });
+        if (!data.won) return reply({ success: true, added: 0 });
+        const elapsed = (Date.now() - run.t) / 1000;
+        if (elapsed < TOUGE_MIN_TIME[run.stage]) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            const cleared = u.tougeCleared || 0;
+            if (run.stage > cleared) return reply({ success: false });
+            const firstWin = run.stage === cleared;
+            let reward = TOUGE_REWARD[run.stage];
+            reward = firstWin ? reward + 3 : Math.ceil(reward / 2);
+            const day = trDay();
+            const rec = dailyPts[socket.username] && dailyPts[socket.username].day === day ? dailyPts[socket.username] : { day: day, total: 0 };
+            const left = DAILY_POINT_LIMIT - rec.total;
+            const give = Math.max(0, Math.min(reward, left));
+            const upd = { $max: { tougeCleared: run.stage + 1 } };
+            if (give > 0) upd.$inc = { points: give };
+            await UserSession.updateOne({ username: socket.username }, upd);
+            rec.total += give; dailyPts[socket.username] = rec;
+            broadcastActiveUsers();
+            reply({ success: true, added: give, left: DAILY_POINT_LIMIT - rec.total, firstWin: firstWin, cleared: Math.max(cleared, run.stage + 1),
+                    message: give === 0 ? 'Bugünkü oyun puanı limitin doldu, yarın tekrar gel!' : '' });
+        } catch (err) { console.error('touge_finish hatası:', err); reply({ success: false }); }
+    });
+
+    // 🎁 GÜNLÜK GİRİŞ ÖDÜLÜ: durum
+    socket.on('daily_status', async (cb) => {
+        if (typeof cb !== 'function') return;
+        if (!socket.username) return cb({ success: false, message: 'Giriş yapmamışsın.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return cb({ success: false });
+            const today = trDay();
+            const claimedToday = u.lastDaily === today;
+            let streak = u.streak || 0;
+            if (!claimedToday && u.lastDaily && dayDiff(u.lastDaily, today) > 1) streak = 0;
+            cb({ success: true, rewards: DAILY_REWARDS, streak: streak, claimedToday: claimedToday,
+                 nextIndex: claimedToday ? null : streak % DAILY_REWARDS.length, points: u.points });
+        } catch (err) { console.error('daily_status hatası:', err); cb({ success: false }); }
+    });
+
+    // 🎁 GÜNLÜK GİRİŞ ÖDÜLÜ: al (günde 1 kez, sunucu tarihine göre)
+    socket.on('daily_claim', async (cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        try {
+            const u0 = await UserSession.findOne({ username: socket.username });
+            if (!u0) return reply({ success: false });
+            const today = trDay();
+            if (u0.lastDaily === today) return reply({ success: false, message: 'Bugünün ödülünü zaten aldın!' });
+            const newStreak = (u0.lastDaily && dayDiff(u0.lastDaily, today) === 1) ? (u0.streak || 0) + 1 : 1;
+            const idx = (newStreak - 1) % DAILY_REWARDS.length;
+            const reward = DAILY_REWARDS[idx];
+            const r = await UserSession.findOneAndUpdate(
+                { username: socket.username, lastDaily: { $ne: today } },
+                { $set: { lastDaily: today, streak: newStreak }, $inc: { points: reward } },
+                { new: true }
+            );
+            if (!r) return reply({ success: false, message: 'Bugünün ödülünü zaten aldın!' });
+            broadcastActiveUsers();
+            reply({ success: true, reward: reward, index: idx, streak: newStreak, points: r.points });
+        } catch (err) { console.error('daily_claim hatası:', err); reply({ success: false }); }
     });
 
     socket.on('switch_room', async (newRoomId) => {
@@ -241,7 +315,7 @@ io.on('connection', async (socket) => {
     });
 
     socket.on('claim_admin', async (pin) => {
-        if (pin === "1992" && socket.username) {
+        if (ADMIN_PIN && pin === ADMIN_PIN && socket.username) {
             if (!groupSettings.admins.includes(socket.username)) {
                 groupSettings.admins.push(socket.username);
                 await Settings.updateOne({ type: 'global' }, { admins: groupSettings.admins });
@@ -290,13 +364,14 @@ io.on('connection', async (socket) => {
 
     socket.on('chat message', async (data) => {
         try {
-            // 👑 Admin komutu: /puan KullanıcıAdı Miktar  (mesaj olarak yayınlanmaz)
+            // 👑 Admin komutu: /puan KullanıcıAdı Miktar YöneticiPIN  (mesaj olarak yayınlanmaz, sunucuda kalır)
             if (typeof data.text === 'string' && data.text.startsWith('/puan ')) {
-                if (socket.username && groupSettings.admins.includes(socket.username)) {
+                if (ADMIN_PIN && socket.username && groupSettings.admins.includes(socket.username)) {
                     const parts = data.text.trim().split(/\s+/);
-                    const amount = parseInt(parts[parts.length - 1], 10);
-                    const target = parts.slice(1, -1).join(' ');
-                    if (target && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 100000) {
+                    const pin = parts[parts.length - 1];
+                    const amount = parseInt(parts[parts.length - 2], 10);
+                    const target = parts.slice(1, -2).join(' ');
+                    if (pin === ADMIN_PIN && target && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 100000) {
                         const tUser = await UserSession.findOne({ username: target });
                         if (tUser) {
                             tUser.points = Math.max(0, tUser.points + amount);
