@@ -218,28 +218,44 @@ let prog = lsGet(progKey, { cleared:0, best:{}, car:'' });
 if (typeof prog.cleared !== 'number') prog = { cleared:0, best:{}, car:'' };
 
 /* ======================================================
-   PUAN (sunucudaki mevcut 'add_points' olayı)
+   PUAN / İLERLEME: hepsi SUNUCUDA hesaplanır (istemci sadece "bitirdim" der)
    ====================================================== */
-const REWARD = [2, 3, 4, 6, 8, 12];   // aşamaya göre kazanılan puan (tekrar kazanınca yarısı, ilk kez yenince +3)
 let sock = null, sockReady = false;
 try {
   if (window.io && user) {
     sock = io();
-    sock.on('connect', () => { sockReady = false; sock.emit('set-username', { username: user }, r => { sockReady = !!(r && r.success); }); });
+    sock.on('connect', () => {
+      sockReady = false;
+      sock.emit('set-username', { username: user }, r => {
+        sockReady = !!(r && r.success);
+        if (sockReady && typeof r.tougeCleared === 'number') {   // sunucudaki ilerleme esas alınır
+          prog.cleared = r.tougeCleared; lsSet(progKey, prog);
+          if (state === 'menu') { if (stageIdx > prog.cleared) stageIdx = prog.cleared; renderMenu(); }
+        }
+      });
+    });
   }
 } catch (e) { sock = null; }
-function sendPoints(n) {
+function whenReady(cb) {
+  let waited = 0;
+  const go = () => {
+    if (!sock) return cb(false);
+    if (!sockReady && waited < 3000) { waited += 200; return setTimeout(go, 200); }
+    cb(sockReady);
+  };
+  go();
+}
+function serverStart(stage) {
+  whenReady(ok => { if (ok) sock.emit('touge_start', stage, () => {}); });
+}
+function serverFinish(stage, won) {
   return new Promise(res => {
-    if (!sock) { res({ offline:true }); return; }
-    let waited = 0;
-    const go = () => {
-      if (!sockReady && waited < 3000) { waited += 200; setTimeout(go, 200); return; }
-      if (!sockReady) { res({ offline:true }); return; }
+    whenReady(ok => {
+      if (!ok) return res({ offline:true });
       let done = false;
-      const t = setTimeout(() => { if (!done) { done = true; res({ noack:true }); } }, 3000);
-      sock.emit('add_points', n, r => { if (done) return; done = true; clearTimeout(t); res(r || {}); });
-    };
-    go();
+      const t = setTimeout(() => { if (!done) { done = true; res({ noack:true }); } }, 4000);
+      sock.emit('touge_finish', { stage: stage, won: won }, r => { if (done) return; done = true; clearTimeout(t); res(r || {}); });
+    });
   });
 }
 
@@ -867,18 +883,19 @@ function showResult() {
   const gap = Math.abs(result.gap).toFixed(0);
   let html = 'Süre: <b>' + fmtT(result.time) + '</b> • Fark: <b>' + gap + ' m</b>';
   $('resPts').textContent = '';
+  const myStage = stageIdx;
+  serverFinish(myStage, won).then(r => {
+    if (!won) return;
+    let t;
+    if (r.offline) t = user ? '⚠️ Sunucuya bağlanılamadı, puan eklenmedi.' : 'ℹ️ Puan kazanmak için siteye girip kullanıcı adı seçmelisin.';
+    else if (r.noack) t = '⚠️ Sunucu henüz güncellenmemiş, puan eklenmedi.';
+    else if (r.success === false) t = '⚠️ ' + (r.message || 'Puan verilemedi.');
+    else if (!r.added) t = '⏳ ' + (r.message || 'Puan yok.');
+    else t = '💰 +' + r.added + ' puan kazandın!' + (r.firstWin ? ' (ilk galibiyet bonusu dahil)' : '') + (typeof r.left === 'number' ? ' • bugün kalan oyun puanı: ' + r.left : '');
+    if (r.success && typeof r.cleared === 'number') { prog.cleared = Math.max(prog.cleared, r.cleared); lsSet(progKey, prog); }
+    $('resPts').textContent = t;
+  });
   if (won) {
-    const firstWin = prog.cleared < stageIdx + 1;
-    let pts = REWARD[stageIdx] || 2;
-    pts = firstWin ? pts + 3 : Math.ceil(pts / 2);
-    $('resPts').textContent = '💰 +' + pts + ' puan hesaplanıyor...';
-    sendPoints(pts).then(r => {
-      let t;
-      if (r.offline) t = user ? '⚠️ Sunucuya bağlanılamadı, puan eklenmedi.' : 'ℹ️ Puan kazanmak için siteye girip kullanıcı adı seçmelisin.';
-      else if (r.success === false) t = '⏳ ' + (r.message || 'Puan limiti doldu');
-      else t = '💰 +' + (typeof r.added === 'number' ? r.added : pts) + ' puan kazandın!' + (typeof r.left === 'number' ? ' (bugün kalan hak: ' + r.left + ')' : '');
-      $('resPts').textContent = t;
-    });
     const b = prog.best[stageIdx];
     if (!b || result.time < b) { prog.best[stageIdx] = +result.time.toFixed(2); html += ' • <b>🎉 Yeni rekor!</b>'; }
     if (prog.cleared < stageIdx + 1) { prog.cleared = stageIdx + 1; html += '<br>🔓 ' + (stageIdx+1 < STAGES.length ? 'Sıradaki rakibin kilidi açıldı!' : 'Tüm rakipleri yendin, efsanesin!'); }
@@ -1080,6 +1097,7 @@ function startRace() {
   keys = { l:false, r:false, brake:false, drift:false }; touchK = { l:false, r:false, brake:false, drift:false }; readInput();
   audioStop(); paused = false; last = performance.now();
   newRace(stageIdx, selCard());
+  serverStart(stageIdx);
 }
 $('startBtn').addEventListener('click', startRace);
 $('resAgain').addEventListener('click', startRace);
