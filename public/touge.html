@@ -56,6 +56,7 @@
   .stage { flex:0 0 auto; width:150px; border-radius:12px; border:2px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); padding:8px; cursor:pointer; text-align:center; position:relative; }
   .stage.sel { border-color:var(--gold); box-shadow:0 0 14px rgba(255,193,7,.4); }
   .stage.locked { opacity:.45; cursor:not-allowed; }
+  .stage.ev { border-color:rgba(125,255,208,.5); background:linear-gradient(160deg,rgba(60,200,170,.12),rgba(90,120,255,.1)); }
   .stage.done::after { content:'✔'; position:absolute; right:8px; top:6px; color:#4dff9a; font-weight:900; }
   .stage b { display:block; font-size:12px; margin-top:4px; } .stage small { opacity:.75; font-size:11px; }
   .thumb { width:100%; aspect-ratio:348/484; border-radius:8px; background:#101a3a center/cover no-repeat; display:flex; align-items:center; justify-content:center; font-size:11px; padding:4px; text-align:center; color:#9db6e8; overflow:hidden; }
@@ -108,6 +109,11 @@
 
     <h3>1) Rakip seç</h3>
     <div class="row" id="stageRow"></div>
+
+    <div id="eventBox" class="hidden">
+      <h3 id="eventHead" style="color:#7dffd0"></h3>
+      <div class="row" id="eventRow"></div>
+    </div>
 
     <h3>2) Arabanı seç <span style="opacity:.6;text-transform:none;letter-spacing:0">(garajındaki kartlar)</span></h3>
     <div class="row" id="carRow"></div>
@@ -201,8 +207,17 @@ const STAGES = [
   { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
   { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
   { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
-  { name:'Zigana BOSS',     driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, seed:67, maxCurve:7.6, hairpins:5, len:3300 }
+  { name:'Zigana BOSS',     driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
+  // ❄ KIŞ FESTİVALİ (etkinlik) aşamaları: 2 özel pist, 4 rakip
+  { event:true, name:'Fırtına Virajı • Tur 1',  driver:'Aylin',  rival:'r12_gordini', skill:.80, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { event:true, name:'Fırtına Virajı • Tur 2',  driver:'Deniz',  rival:'r21_turbo',   skill:.86, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { event:true, name:'Buzul Geçidi • Tur 1',    driver:'Tuna',   rival:'civic_eg6',   skill:.91, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { event:true, name:'Buzul Geçidi • FİNAL',    driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.97, seed:137, maxCurve:7.8, hairpins:7, len:3600 }
 ];
+const BASE_STAGES = 6;       // normal aşama sayısı
+let eventInfo = null;        // sunucudan gelir: { active, name, daysLeft, ... }
+const isLocked = i => i < BASE_STAGES ? i > prog.cleared : (i - BASE_STAGES) > (prog.ev || 0);
+const isCleared = i => i < BASE_STAGES ? i < prog.cleared : (i - BASE_STAGES) < (prog.ev || 0);
 
 /* ======================================================
    KAYIT / KULLANICI
@@ -216,6 +231,7 @@ let owned = {};
 (function(){ const raw = lsGet(cardsKey, {}); Object.keys(raw).forEach(id => { if (CARD_BY_ID[id] && raw[id] > 0) owned[id] = raw[id]; }); })();
 let prog = lsGet(progKey, { cleared:0, best:{}, car:'' });
 if (typeof prog.cleared !== 'number') prog = { cleared:0, best:{}, car:'' };
+if (typeof prog.ev !== 'number') prog.ev = 0;
 
 /* ======================================================
    PUAN / İLERLEME: hepsi SUNUCUDA hesaplanır (istemci sadece "bitirdim" der)
@@ -229,9 +245,12 @@ try {
       sock.emit('set-username', { username: user }, r => {
         sockReady = !!(r && r.success);
         if (sockReady && typeof r.tougeCleared === 'number') {   // sunucudaki ilerleme esas alınır
-          prog.cleared = r.tougeCleared; lsSet(progKey, prog);
-          if (state === 'menu') { if (stageIdx > prog.cleared) stageIdx = prog.cleared; renderMenu(); }
+          prog.cleared = r.tougeCleared;
+          if (typeof r.eventCleared === 'number') prog.ev = r.eventCleared;
+          lsSet(progKey, prog);
         }
+        if (sockReady && r.event) eventInfo = r.event;
+        if (sockReady && state === 'menu') { if (isLocked(stageIdx) || (STAGES[stageIdx].event && !(eventInfo && eventInfo.active))) stageIdx = Math.min(prog.cleared, BASE_STAGES-1); renderMenu(); }
       });
     });
   }
@@ -359,7 +378,7 @@ function carStats(card) {
 function newRace(si, card) {
   stageIdx = si;
   const st = STAGES[si];
-  T = buildTrack(st);
+  T = buildTrack(st); T.event = !!st.event;
   const my = carStats(card), rc = CARD_BY_ID[st.rival], rs = carStats(rc);
   P = { card, z: PLAYER_Z, x: -0.35, speed: 0, max: REF*my.top, grip: my.grip,
         steer: 0, drift:false, charge:0, boost:0, angle:0, brakeOn:false, hit:0, finishedAt:-1 };
@@ -581,6 +600,17 @@ function drawSky() {
   ctx.fillStyle = '#fff';
   for (let i=0;i<70;i++) { const sx = (i*977 % 1000)/1000*W, sy = (i*613 % 1000)/1000*HOR*0.8; ctx.globalAlpha = .35 + ((i*31)%10)/16; ctx.fillRect(sx - bgOff*0.02*W*0 , sy, 2, 2); }
   ctx.globalAlpha = 1;
+  if (T && T.event) { // etkinlik: kuzey ışıkları
+    const t = performance.now()/1000;
+    for (let k=0;k<3;k++) {
+      const g2 = ctx.createLinearGradient(0, H*0.02, 0, HOR*0.8);
+      g2.addColorStop(0, 'rgba(80,255,190,0)'); g2.addColorStop(.5, k===1 ? 'rgba(130,110,255,.22)' : 'rgba(70,255,190,.22)'); g2.addColorStop(1, 'rgba(80,255,190,0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(0, HOR*0.8);
+      for (let x=0;x<=W;x+=24) ctx.lineTo(x, HOR*(0.18+0.12*k) + Math.sin(x*0.006 + t*0.6 + k*2)*HOR*0.08);
+      for (let x=W;x>=0;x-=24) ctx.lineTo(x, HOR*(0.5+0.12*k) + Math.sin(x*0.005 + t*0.5 + k)*HOR*0.06);
+      ctx.closePath(); ctx.fill();
+    }
+  }
   // ay
   const mx = W*0.78, my = H*0.13, mr = H*0.045;
   const mg = ctx.createRadialGradient(mx,my,mr*0.4,mx,my,mr*4);
@@ -892,17 +922,20 @@ function showResult() {
     else if (r.success === false) t = '⚠️ ' + (r.message || 'Puan verilemedi.');
     else if (!r.added) t = '⏳ ' + (r.message || 'Puan yok.');
     else t = '💰 +' + r.added + ' puan kazandın!' + (r.firstWin ? ' (ilk galibiyet bonusu dahil)' : '') + (typeof r.left === 'number' ? ' • bugün kalan oyun puanı: ' + r.left : '');
-    if (r.success && typeof r.cleared === 'number') { prog.cleared = Math.max(prog.cleared, r.cleared); lsSet(progKey, prog); }
+    if (r.success && typeof r.cleared === 'number') { if (STAGES[myStage].event) prog.ev = Math.max(prog.ev || 0, r.cleared); else prog.cleared = Math.max(prog.cleared, r.cleared); lsSet(progKey, prog); }
+    if (r.success && r.item) $('resPts').textContent += '  🏆 Özel Kış Festivali Kupası arka planı kazandın! (Gizli mağazada)';
     $('resPts').textContent = t;
   });
   if (won) {
     const b = prog.best[stageIdx];
     if (!b || result.time < b) { prog.best[stageIdx] = +result.time.toFixed(2); html += ' • <b>🎉 Yeni rekor!</b>'; }
-    if (prog.cleared < stageIdx + 1) { prog.cleared = stageIdx + 1; html += '<br>🔓 ' + (stageIdx+1 < STAGES.length ? 'Sıradaki rakibin kilidi açıldı!' : 'Tüm rakipleri yendin, efsanesin!'); }
+    const isEv = !!st.event, evIdx = stageIdx - BASE_STAGES;
+    if (isEv) { if ((prog.ev||0) < evIdx + 1) { prog.ev = evIdx + 1; html += '<br>🔓 ' + (evIdx+1 < 4 ? 'Etkinliğin sıradaki rakibi açıldı!' : '🏆 Etkinliği bitirdin!'); } }
+    else if (prog.cleared < stageIdx + 1) { prog.cleared = stageIdx + 1; html += '<br>🔓 ' + (stageIdx+1 < BASE_STAGES ? 'Sıradaki rakibin kilidi açıldı!' : 'Tüm rakipleri yendin, efsanesin!'); }
     lsSet(progKey, prog);
   }
   $('resStats').innerHTML = html;
-  $('resNext').classList.toggle('hidden', !(won && stageIdx+1 < STAGES.length));
+  $('resNext').classList.toggle('hidden', !(won && stageIdx+1 < STAGES.length && (STAGES[stageIdx].event ? STAGES[stageIdx+1].event : stageIdx+1 < BASE_STAGES)));
   $('result').classList.remove('hidden');
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
 }
@@ -1056,14 +1089,19 @@ function statBars(card) {
 function selCard() { return CARD_BY_ID[selCarId] || STARTER; }
 function renderMenu() {
   const sr = $('stageRow'); sr.innerHTML = '';
+  const evOn = !!(eventInfo && eventInfo.active);
+  const er = $('eventRow'); er.innerHTML = '';
+  $('eventBox').classList.toggle('hidden', !evOn);
+  if (evOn) $('eventHead').textContent = '❄ ' + (eventInfo.name || 'Etkinlik').toUpperCase() + ' • ' + eventInfo.daysLeft + ' gün kaldı (ödüller 2 kat, bitişte özel kupa!)';
   STAGES.forEach((st, i) => {
+    if (st.event && !evOn) return;
     const d = document.createElement('div');
-    const locked = i > prog.cleared;
-    d.className = 'stage' + (i === stageIdx ? ' sel' : '') + (locked ? ' locked' : '') + (i < prog.cleared ? ' done' : '');
+    const locked = isLocked(i);
+    d.className = 'stage' + (i === stageIdx ? ' sel' : '') + (locked ? ' locked' : '') + (isCleared(i) ? ' done' : '') + (st.event ? ' ev' : '');
     d.appendChild(thumb(CARD_BY_ID[st.rival]));
-    d.insertAdjacentHTML('beforeend', '<b>' + (locked ? '🔒 ' : (i+1) + '. ') + st.name + '</b><small>' + st.driver + (prog.best[i] ? ' • ⏱ ' + fmtT(prog.best[i]) : '') + '</small>');
+    d.insertAdjacentHTML('beforeend', '<b>' + (locked ? '🔒 ' : (st.event ? '❄ ' : (i+1) + '. ')) + st.name + '</b><small>' + st.driver + (prog.best[i] ? ' • ⏱ ' + fmtT(prog.best[i]) : '') + '</small>');
     d.onclick = () => { if (locked) return; stageIdx = i; renderMenu(); };
-    sr.appendChild(d);
+    (st.event ? er : sr).appendChild(d);
   });
   const cr = $('carRow'); cr.innerHTML = '';
   const list = ownedList();
@@ -1084,7 +1122,7 @@ function toMenu() {
   state = 'menu'; paused = false; audioStop();
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden'); $('result').classList.add('hidden'); $('count').textContent = '';
   $('menu').classList.remove('hidden');
-  if (stageIdx > prog.cleared) stageIdx = prog.cleared;
+  if (isLocked(stageIdx) || (STAGES[stageIdx].event && !(eventInfo && eventInfo.active))) stageIdx = Math.min(prog.cleared, BASE_STAGES-1);
   renderMenu();
 }
 function startRace() {
@@ -1093,7 +1131,7 @@ function startRace() {
   $('hud').classList.remove('hidden');
   const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer:coarse)').matches;
   $('touch').classList.toggle('hidden', !touch);
-  $('hudStage').textContent = (stageIdx+1) + '/' + STAGES.length + ' • ' + STAGES[stageIdx].name.toUpperCase();
+  $('hudStage').textContent = STAGES[stageIdx].event ? '❄ ETKİNLİK • ' + STAGES[stageIdx].name.toUpperCase() : (stageIdx+1) + '/' + BASE_STAGES + ' • ' + STAGES[stageIdx].name.toUpperCase();
   keys = { l:false, r:false, brake:false, drift:false }; touchK = { l:false, r:false, brake:false, drift:false }; readInput();
   audioStop(); paused = false; last = performance.now();
   newRace(stageIdx, selCard());
@@ -1105,7 +1143,7 @@ $('resNext').addEventListener('click', () => { stageIdx = Math.min(STAGES.length
 $('resMenu').addEventListener('click', toMenu);
 
 selCarId = prog.car || '';
-stageIdx = Math.min(prog.cleared, STAGES.length-1);
+stageIdx = Math.min(prog.cleared, BASE_STAGES-1);
 renderMenu();
 window.__tgStart = (si, carId) => { stageIdx = si; if (carId) selCarId = carId; startRace(); };
 requestAnimationFrame(frame);
