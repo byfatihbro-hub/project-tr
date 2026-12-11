@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizli Mağaza - Project TR</title>
+<style>
+  :root { --neon:#ff2a8a; --ice:#8fd8ff; --gold:#ffc107; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; min-height:100%; background:#07040f; color:#f1e9ff; font-family:'Segoe UI',system-ui,Arial,sans-serif; }
+  body { background:radial-gradient(ellipse at 50% -10%,#3b0a66 0%,#07040f 60%); padding:16px 12px 50px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  a.back { color:var(--ice); text-decoration:none; font-weight:700; font-size:14px; }
+  .pts { background:rgba(255,193,7,.15); border:1px solid var(--gold); border-radius:20px; padding:6px 14px; font-weight:800; }
+  h1 { margin:8px 0 2px; font-size:clamp(28px,7vw,46px); font-style:italic; font-weight:900; letter-spacing:2px; text-transform:uppercase; color:#fff; text-shadow:0 0 18px var(--neon),0 0 40px #7a1cff; }
+  .sub { opacity:.75; font-size:14px; margin:0 0 14px; }
+  .ev { margin:0 0 14px; padding:10px 12px; border-radius:12px; border:1px solid rgba(125,255,208,.55); background:linear-gradient(160deg,rgba(60,200,170,.16),rgba(90,120,255,.12)); font-weight:700; color:#9dffe0; }
+  h2 { margin:18px 0 8px; font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#ff9ad0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; }
+  .item { border-radius:14px; border:2px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); overflow:hidden; display:flex; flex-direction:column; }
+  .item.equipped { border-color:#3cdc8c; box-shadow:0 0 18px rgba(60,220,140,.4); }
+  .item.evitem { border-color:rgba(125,255,208,.6); }
+  .prev { height:110px; background:#222 center/cover no-repeat; display:flex; align-items:center; justify-content:center; font-size:12px; color:#ccc; text-align:center; padding:6px; position:relative; }
+  .prev .tag { position:absolute; left:6px; top:6px; background:rgba(0,0,0,.6); border-radius:8px; padding:2px 7px; font-size:11px; font-weight:800; }
+  .info { padding:10px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .name { font-weight:800; }
+  .price { color:var(--gold); font-weight:800; font-size:14px; }
+  .btn { border:0; border-radius:10px; padding:10px 12px; font-weight:900; font-size:14px; cursor:pointer; color:#fff; background:linear-gradient(180deg,#ff5fa8,#c4146a); margin-top:auto; }
+  .btn.green { background:linear-gradient(180deg,#34d98a,#119a5a); }
+  .btn.blue { background:linear-gradient(180deg,#4b8dff,#1f4fd0); }
+  .btn[disabled] { background:#2c2740; color:#8d84a8; cursor:not-allowed; }
+  #msg { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); padding:10px 18px; border-radius:12px; font-weight:800; background:#1b1530; border:1px solid rgba(255,255,255,.3); opacity:0; transition:opacity .2s; pointer-events:none; max-width:92vw; text-align:center; }
+  #msg.on { opacity:1; } #msg.ok { border-color:#3cdc8c; color:#9bffc8; } #msg.err { border-color:#ff5c7a; color:#ffb0c0; }
+  .note { font-size:12px; opacity:.6; margin-top:18px; line-height:1.5; }
+  .state { text-align:center; padding:30px 10px; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="back" href="/">← Siteye dön</a><div class="pts">🎁 <span id="pts">–</span> P</div></div>
+  <h1>🕶 Gizli Mağaza</h1>
+  <p class="sub">Burayı bulduğuna göre içeridesin. Puanlarını harcayıp sitene arka plan al, istediğin zaman değiştir.</p>
+  <div id="evBox" class="ev" style="display:none"></div>
+  <div id="state" class="state">Yükleniyor...</div>
+  <div id="shop" style="display:none">
+    <div style="text-align:right;margin-bottom:6px"><button class="btn" id="defBtn" style="margin:0;padding:8px 14px;font-size:13px">↺ Varsayılan arka plana dön</button></div>
+    <h2>🖼 Arka planlar</h2>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="note">Aldığın eşyalar hesabına kaydolur. Seçtiğin arka plan bu cihazda ana sitede de görünür. Etkinlik eşyaları sadece etkinlik sırasında satılır, aldıkların sonra da sende kalır.</div>
+</div>
+<div id="msg"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+let user = ''; try { user = localStorage.getItem('project_tr_username') || ''; } catch (e) {}
+let sock = null, data = null;
+
+function toast(t, cls) { const m = $('msg'); m.textContent = t; m.className = 'on ' + (cls || ''); clearTimeout(toast.t); toast.t = setTimeout(() => m.className = '', 2600); }
+function stateMsg(t) { $('state').style.display = ''; $('state').textContent = t; $('shop').style.display = 'none'; }
+
+// Ana sitenin kullanacağı arka plan bilgisi (sadece güvenli biçimler kabul edilir)
+const safeCss = c => typeof c === 'string' && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(c) && !/url\(/i.test(c);
+const safeFile = f => typeof f === 'string' && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(f);
+function saveBg(it) {
+  try {
+    if (!it) { localStorage.removeItem('project_tr_bg'); return; }
+    if (it.file && safeFile(it.file)) localStorage.setItem('project_tr_bg', JSON.stringify({ file: it.file }));
+    else if (it.css && safeCss(it.css)) localStorage.setItem('project_tr_bg', JSON.stringify({ css: it.css }));
+  } catch (e) {}
+}
+function previewStyle(it) {
+  if (it.file && safeFile(it.file)) return 'background-image:url("' + it.file + '")';
+  if (it.css && safeCss(it.css)) return 'background:' + it.css;
+  return '';
+}
+
+function render() {
+  if (!data) return;
+  $('state').style.display = 'none'; $('shop').style.display = '';
+  $('pts').textContent = data.points;
+  const ev = data.event;
+  if (ev && ev.active) { $('evBox').style.display = ''; $('evBox').textContent = '❄ ' + ev.name + ' devam ediyor! ' + ev.daysLeft + ' gün kaldı. Etkinlik eşyaları sadece şimdi satılır.'; } else $('evBox').style.display = 'none';
+  const g = $('grid'); g.innerHTML = '';
+  if (!data.items.length) { g.innerHTML = '<div class="state">Şu an satılık eşya yok.</div>'; return; }
+  data.items.forEach(it => {
+    const d = document.createElement('div');
+    d.className = 'item' + (it.equipped ? ' equipped' : '') + (it.event ? ' evitem' : '');
+    const pv = document.createElement('div'); pv.className = 'prev'; pv.setAttribute('style', previewStyle(it));
+    if (it.file && safeFile(it.file)) { const im = new Image(); im.onerror = () => { pv.textContent = '(görsel yüklenmemiş)'; }; im.src = it.file; }
+    if (it.event) { const t = document.createElement('div'); t.className = 'tag'; t.textContent = '❄ Etkinlik'; pv.appendChild(t); }
+    const info = document.createElement('div'); info.className = 'info';
+    const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = it.name;
+    const pr = document.createElement('div'); pr.className = 'price'; pr.textContent = it.owned ? '✔ Sende' : (it.price + ' puan');
+    const b = document.createElement('button'); b.className = 'btn';
+    if (it.equipped) { b.textContent = '✔ Kullanılıyor'; b.disabled = true; b.className = 'btn green'; }
+    else if (it.owned) { b.textContent = 'Kullan'; b.className = 'btn blue'; b.onclick = () => equip(it); }
+    else { b.textContent = 'Satın al'; if (data.points < it.price) { b.disabled = true; b.textContent = 'Puan yetmiyor'; } b.onclick = () => buy(it, b); }
+    info.append(nm, pr, b); d.append(pv, info); g.appendChild(d);
+  });
+}
+function reload(onAnswer) {
+  sock.emit('shop_list', r => {
+    if (onAnswer) onAnswer();
+    if (!r || !r.success) return stateMsg((r && r.message) || 'Mağaza yüklenemedi.');
+    data = r;
+    const cur = r.items.find(i => i.equipped); saveBg(cur || null);
+    render();
+  });
+}
+function buy(it, btn) {
+  btn.disabled = true;
+  sock.emit('shop_buy', it.id, r => {
+    if (!r || !r.success) { toast((r && r.message) || 'Satın alınamadı.', 'err'); reload(); return; }
+    toast('✔ ' + it.name + ' alındı!', 'ok'); reload();
+  });
+}
+function equip(it) {
+  sock.emit('shop_equip', it.id, r => {
+    if (!r || !r.success) { toast((r && r.message) || 'Seçilemedi.', 'err'); return; }
+    toast('Arka plan değişti. Ana siteyi yenileyince görürsün.', 'ok'); reload();
+  });
+}
+$('defBtn').addEventListener('click', () => { sock.emit('shop_equip', '', r => { if (r && r.success) { saveBg(null); toast('Varsayılan arka plana dönüldü.', 'ok'); reload(); } }); });
+
+function start() {
+  if (!user) return stateMsg('Önce ana siteye girip bir kullanıcı adı seçmelisin.');
+  if (!window.io) return stateMsg('Sunucuya bağlanılamadı.');
+  sock = io();
+  sock.on('connect_error', () => stateMsg('Sunucuya bağlanılamadı.'));
+  sock.on('connect', () => {
+    sock.emit('set-username', { username: user }, r => {
+      if (!r || !r.success) return stateMsg('Giriş yapılamadı, ana siteden tekrar giriş yap.');
+      let answered = false;
+      const timer = setTimeout(() => { if (!answered) stateMsg('Sunucu henüz güncellenmemiş (mağaza kapalı).'); }, 5000);
+      reload(() => { answered = true; clearTimeout(timer); });
+    });
+  });
+}
+start();
+})();
+</script>
+</body>
+</html>
