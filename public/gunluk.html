@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Günlük Ödül - Project TR</title>
+<style>
+  :root { --ice:#8fd8ff; --gold:#ffc107; --bg:#060a18; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; min-height:100%; background:radial-gradient(ellipse at 50% 0%,#14306b 0%,#060a18 60%); color:#e8f1ff; font-family:'Segoe UI',system-ui,Arial,sans-serif; }
+  body { padding:16px 12px 40px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
+  a.back { color:var(--ice); text-decoration:none; font-weight:700; font-size:14px; }
+  .pts { background:rgba(255,193,7,.15); border:1px solid var(--gold); border-radius:20px; padding:6px 14px; font-weight:800; }
+  h1 { margin:8px 0 2px; font-size:clamp(28px,7vw,46px); font-style:italic; font-weight:900; letter-spacing:1px; text-transform:uppercase; background:linear-gradient(180deg,#fff,#7fcfff 60%,#2f7cff); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 3px 0 #0a1b44); }
+  .sub { opacity:.75; font-size:14px; margin:0 0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .day { position:relative; border-radius:14px; border:2px solid rgba(255,255,255,.15); background:rgba(255,255,255,.05); padding:12px 4px 10px; text-align:center; transition:transform .2s; }
+  .day .n { font-size:11px; letter-spacing:1.5px; opacity:.7; text-transform:uppercase; }
+  .day .ic { font-size:30px; margin:6px 0 2px; }
+  .day .v { font-weight:900; font-size:20px; }
+  .day .v small { font-size:11px; opacity:.7; font-weight:600; }
+  .day.done { background:rgba(60,220,140,.12); border-color:rgba(60,220,140,.6); }
+  .day.done::after { content:'✔'; position:absolute; right:7px; top:5px; color:#5dffa8; font-weight:900; }
+  .day.today { border-color:var(--gold); background:rgba(255,193,7,.14); box-shadow:0 0 22px rgba(255,193,7,.45); animation:pulse 1.2s infinite alternate; }
+  .day.big { grid-column:span 2; background:linear-gradient(135deg,rgba(255,193,7,.18),rgba(255,120,40,.12)); border-color:rgba(255,193,7,.5); }
+  .day.big .ic { font-size:40px; }
+  @keyframes pulse { from { transform:scale(1); } to { transform:scale(1.04); } }
+  .box { margin-top:18px; text-align:center; }
+  .btn { border:0; border-radius:14px; padding:15px 34px; font-weight:900; font-size:18px; font-style:italic; letter-spacing:1px; cursor:pointer; color:#fff; background:linear-gradient(180deg,#ffd54a,#f59e0b); color:#3a2400; box-shadow:0 5px 0 #8a5300; }
+  .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #8a5300; }
+  .btn[disabled] { background:#2a3350; color:#8da0c8; box-shadow:none; cursor:not-allowed; }
+  #msg { margin-top:12px; min-height:24px; font-weight:700; }
+  .ok { color:#7dffb0; } .err { color:#ff8a96; }
+  .note { font-size:12px; opacity:.65; margin-top:14px; line-height:1.5; }
+  .streak { margin:0 0 14px; font-weight:700; color:#ffd77a; }
+  .pop { position:fixed; left:50%; top:40%; transform:translate(-50%,-50%) scale(.4); font-size:clamp(42px,12vw,90px); font-weight:900; font-style:italic; color:#ffe066; text-shadow:0 0 30px #ff9d00,0 6px 0 #6a3b00; opacity:0; pointer-events:none; }
+  .pop.go { animation:popup 1.6s ease-out forwards; }
+  @keyframes popup { 0% { opacity:0; transform:translate(-50%,-50%) scale(.4); } 25% { opacity:1; transform:translate(-50%,-50%) scale(1.15); } 70% { opacity:1; transform:translate(-50%,-60%) scale(1); } 100% { opacity:0; transform:translate(-50%,-90%) scale(1); } }
+  @media (max-width:520px) { .grid { grid-template-columns:repeat(3,1fr); } .day.big { grid-column:span 3; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="back" href="/">← Siteye dön</a><div class="pts">🎁 <span id="pts">–</span> P</div></div>
+  <h1>Günlük Ödül</h1>
+  <p class="sub">Her gün gir, ödülünü al. Üst üste giriş yaptıkça ödül büyür, bir gün kaçırırsan seri baştan başlar. 7. gün büyük ödül!</p>
+  <div class="streak" id="streak"></div>
+  <div class="grid" id="grid"></div>
+  <div class="box">
+    <button class="btn" id="claim" disabled>Yükleniyor...</button>
+    <div id="msg"></div>
+    <div class="note">Gün, Türkiye saatine göre gece 00:00'da yenilenir. Puanlar sunucuda tutulur, başka cihazdan girsen de aynı hesapta görünür.</div>
+  </div>
+</div>
+<div class="pop" id="pop"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+let user = ''; try { user = localStorage.getItem('project_tr_username') || ''; } catch (e) {}
+let sock = null, state = null;
+
+function msg(t, cls) { const m = $('msg'); m.textContent = t || ''; m.className = cls || ''; }
+function untilMidnight() {   // Türkiye saati = UTC+3
+  const now = Date.now() + 3*3600*1000, next = Math.floor(now/86400000)*86400000 + 86400000, ms = next - now;
+  const h = Math.floor(ms/3600000), m = Math.floor((ms%3600000)/60000);
+  return h + ' sa ' + m + ' dk';
+}
+function render() {
+  const g = $('grid'); g.innerHTML = '';
+  if (!state) return;
+  const claimedIdx = state.claimedToday ? ((state.streak - 1) % state.rewards.length) : -1;
+  state.rewards.forEach((val, i) => {
+    const d = document.createElement('div');
+    const isDone = state.claimedToday ? (i <= claimedIdx) : (i < state.nextIndex);
+    const isToday = !state.claimedToday && i === state.nextIndex;
+    d.className = 'day' + (isDone ? ' done' : '') + (isToday ? ' today' : '') + (i === state.rewards.length - 1 ? ' big' : '');
+    d.innerHTML = '<div class="n">' + (i+1) + '. gün</div><div class="ic">' + (i === state.rewards.length-1 ? '🏆' : '🎁') + '</div><div class="v">+' + val + ' <small>puan</small></div>';
+    g.appendChild(d);
+  });
+  $('streak').textContent = state.streak > 0 ? '🔥 ' + state.streak + ' günlük seri' : 'Seri henüz başlamadı, bugün başla!';
+  const b = $('claim');
+  if (state.claimedToday) { b.disabled = true; b.textContent = '✔ Bugünkü ödül alındı'; msg('Sonraki ödül: ' + untilMidnight() + ' sonra', ''); }
+  else { b.disabled = false; b.textContent = '🎁 ÖDÜLÜ AL (+' + state.rewards[state.nextIndex] + ')'; }
+  if (typeof state.points === 'number') $('pts').textContent = state.points;
+}
+function fail(t) { $('claim').disabled = true; $('claim').textContent = 'Ödül alınamıyor'; msg(t, 'err'); }
+
+function load() {
+  if (!user) { fail('Önce ana siteye girip bir kullanıcı adı seçmelisin.'); return; }
+  if (!window.io) { fail('Sunucuya bağlanılamadı.'); return; }
+  sock = io();
+  sock.on('connect', () => {
+    sock.emit('set-username', { username: user }, r => {
+      if (!r || !r.success) return fail('Giriş yapılamadı, ana siteden tekrar giriş yap.');
+      let answered = false;
+      setTimeout(() => { if (!answered) fail('Sunucu henüz güncellenmemiş (günlük ödül özelliği kapalı).'); }, 5000);
+      sock.emit('daily_status', s => { answered = true; if (!s || !s.success) return fail((s && s.message) || 'Durum alınamadı.'); state = s; render(); });
+    });
+  });
+  sock.on('connect_error', () => fail('Sunucuya bağlanılamadı.'));
+}
+$('claim').addEventListener('click', () => {
+  if (!sock || !state || state.claimedToday) return;
+  $('claim').disabled = true; msg('');
+  let answered = false;
+  setTimeout(() => { if (!answered) { msg('Cevap gelmedi, tekrar dene.', 'err'); $('claim').disabled = false; } }, 6000);
+  sock.emit('daily_claim', r => {
+    answered = true;
+    if (!r || !r.success) { msg((r && r.message) || 'Ödül alınamadı.', 'err'); if (r && /zaten/.test(r.message || '')) { state.claimedToday = true; render(); } else $('claim').disabled = false; return; }
+    state.claimedToday = true; state.streak = r.streak; state.points = r.points; state.nextIndex = null;
+    render();
+    const p = $('pop'); p.textContent = '+' + r.reward + ' PUAN!'; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
+    msg('🎉 ' + r.reward + ' puan hesabına eklendi!', 'ok');
+  });
+});
+load();
+})();
+</script>
+</body>
+</html>
