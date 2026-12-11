@@ -6,7 +6,7 @@
   { "id": "buz_mavisi",    "name": "Buz Mavisi",      "price": 80, "css": "linear-gradient(160deg,#dff6ff 0%,#7cc8ff 50%,#2563eb 100%)" },
   { "id": "festival_aurora", "name": "Festival Aurora", "price": 90, "event": "kis2026", "css": "linear-gradient(180deg,#02101f 0%,#0b5d6b 45%,#38e8a8 75%,#7b5cff 100%)" },
   { "id": "kis_kupa",      "name": "Kış Festivali Kupası", "price": 0, "reward": true, "css": "linear-gradient(135deg,#3a2a00 0%,#ffd54a 45%,#fff3b0 55%,#7cc8ff 100%)" },
-  { "id": "eva01", "name": "Mor Dev (UNİT01", "price": 120, "file": "/public/arkaplan/eva01.jpg" },
-  { "id": "eva02", "name": "Asuka ve Unit02", "price": 120, "file": "/public/arkaplan/eva02.jpg" },
-  { "id": "eva123", "name": "Tüm Evalar", "price": 120, "file": "/public/arkaplan/eva123.jpg" }
+    { "id": "eva01", "name": "Mor Dev (Unit-01)", "price": 120, "file": "/arkaplan/eva01.jpeg" },
+  { "id": "eva02", "name": "Asuka ve Unit-02", "price": 120, "file": "/arkaplan/eva02.jpeg" },
+  { "id": "eva123", "name": "Tüm Evalar", "price": 120, "file": "/arkaplan/eva123.jpeg" }
 ]
