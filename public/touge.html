@@ -207,12 +207,12 @@ const STAGES = [
   { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
   { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
   { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
-  { name:'Zigana BOSS',     driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
+  { boss:true, name:'Zigana BOSS',     driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
   // ❄ KIŞ FESTİVALİ (etkinlik) aşamaları: 2 özel pist, 4 rakip
-  { event:true, name:'Fırtına Virajı • Tur 1',  driver:'Aylin',  rival:'r12_gordini', skill:.80, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { event:true, name:'Fırtına Virajı • Tur 2',  driver:'Deniz',  rival:'r21_turbo',   skill:.86, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { event:true, name:'Buzul Geçidi • Tur 1',    driver:'Tuna',   rival:'civic_eg6',   skill:.91, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { event:true, name:'Buzul Geçidi • FİNAL',    driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.97, seed:137, maxCurve:7.8, hairpins:7, len:3600 }
+  { event:true, name:'Fırtına Virajı • Tur 1',  driver:'Aylin',  rival:'r12_gordini', skill:.82, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { event:true, boss:true, name:'Fırtına Virajı • BOSS',  driver:'Deniz',  rival:'r21_turbo',   skill:.88, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { event:true, name:'Buzul Geçidi • Tur 1',    driver:'Tuna',   rival:'r5_turbo',    skill:.92, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { event:true, boss:true, name:'Buzul Geçidi • FİNAL BOSS',    driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.90, seed:137, maxCurve:7.8, hairpins:7, len:3600 }
 ];
 const BASE_STAGES = 6;       // normal aşama sayısı
 let eventInfo = null;        // sunucudan gelir: { active, name, daysLeft, ... }
@@ -382,7 +382,7 @@ function newRace(si, card) {
   const my = carStats(card), rc = CARD_BY_ID[st.rival], rs = carStats(rc);
   P = { card, z: PLAYER_Z, x: -0.35, speed: 0, max: REF*my.top, grip: my.grip,
         steer: 0, drift:false, charge:0, boost:0, angle:0, brakeOn:false, hit:0, finishedAt:-1 };
-  Rv = { card: rc, z: PLAYER_Z, x: 0.45, speed: 0, max: REF*rs.top*(0.74+0.20*st.skill), skill: st.skill,
+  Rv = { card: rc, z: PLAYER_Z, x: 0.45, speed: 0, max: REF*rs.top*((st.event ? 0.82 : 0.74)+0.20*st.skill), skill: st.skill, boss: !!st.boss, turbo: 0, turboCd: 8,
          mist:0, mistT: 2+Math.random()*3, finishedAt:-1, brakeOn:false };
   raceTime = 0; countT = 0; finishT = 0; result = null; shake = 0; bgOff = 0;
   sparks = []; smoke = [];
@@ -490,6 +490,12 @@ function updateRival(dt) {
   Rv.mistT -= dt;
   if (Rv.mistT <= 0) { Rv.mistT = 1.5 + Math.random()*2.5; if (Math.random() < (1-Rv.skill)*0.55) Rv.mist = 1.0; }
   if (Rv.mist > 0) { Rv.mist -= dt; targetSp *= .78; }
+  if (Rv.boss && state === 'race') {   // BOSS: yaklaşınca turbo basar
+    Rv.turboCd -= dt;
+    if (Rv.turbo > 0) Rv.turbo -= dt;
+    else if (Rv.turboCd <= 0 && Math.abs(P.z - Rv.z) < 4000) { Rv.turbo = 2.2; Rv.turboCd = 10 + Math.random()*4; toast('⚠ BOSS TURBO!'); sfx('boost'); }
+    if (Rv.turbo > 0) targetSp *= 1.07;
+  }
   // hafif lastik bandı
   const gap = P.z - Rv.z;
   if (state === 'race') {
@@ -1099,7 +1105,7 @@ function renderMenu() {
     const locked = isLocked(i);
     d.className = 'stage' + (i === stageIdx ? ' sel' : '') + (locked ? ' locked' : '') + (isCleared(i) ? ' done' : '') + (st.event ? ' ev' : '');
     d.appendChild(thumb(CARD_BY_ID[st.rival]));
-    d.insertAdjacentHTML('beforeend', '<b>' + (locked ? '🔒 ' : (st.event ? '❄ ' : (i+1) + '. ')) + st.name + '</b><small>' + st.driver + (prog.best[i] ? ' • ⏱ ' + fmtT(prog.best[i]) : '') + '</small>');
+    d.insertAdjacentHTML('beforeend', '<b>' + (locked ? '🔒 ' : (st.boss ? '👑 ' : st.event ? '❄ ' : (i+1) + '. ')) + st.name + '</b><small>' + st.driver + (prog.best[i] ? ' • ⏱ ' + fmtT(prog.best[i]) : '') + '</small>');
     d.onclick = () => { if (locked) return; stageIdx = i; renderMenu(); };
     (st.event ? er : sr).appendChild(d);
   });
