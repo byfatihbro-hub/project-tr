@@ -62,6 +62,9 @@ mongoose.connect('mongodb+srv://fatih:fatih123@cluster0.shfpkht.mongodb.net/proj
 
 app.use(express.static('public'));
 
+const DAILY_POINT_LIMIT = 40;
+const dailyPts = {};
+
 io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
     
@@ -149,15 +152,29 @@ io.on('connection', async (socket) => {
         }
     });
 
-    // 🎮 MİNİ OYUN PUAN KAZANMA
-    socket.on('add_points', async (earnedPoints) => {
-        if (!socket.username) return;
+    // 🎮 MİNİ OYUN PUAN KAZANMA (güvenli: tek seferde en fazla 15, günde en fazla 40, 40 sn'de bir)
+    socket.on('add_points', async (earnedPoints, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        const pts = Math.floor(Number(earnedPoints));
+        if (!Number.isFinite(pts) || pts < 1 || pts > 15) return reply({ success: false, message: 'Geçersiz puan.' });
+        const now = Date.now();
+        if (socket.lastPtsAt && now - socket.lastPtsAt < 40000) return reply({ success: false, message: 'Çok hızlı! Biraz bekle.' });
+        const day = new Date().toISOString().slice(0, 10);
+        const rec = dailyPts[socket.username] && dailyPts[socket.username].day === day ? dailyPts[socket.username] : { day: day, total: 0 };
+        const left = DAILY_POINT_LIMIT - rec.total;
+        if (left <= 0) return reply({ success: false, message: 'Bugünkü puan limitin doldu, yarın tekrar gel!' });
+        const give = Math.min(pts, left);
         try {
             let user = await UserSession.findOne({ username: socket.username });
             if (user) {
-                user.points += earnedPoints;
+                user.points += give;
                 await user.save();
+                rec.total += give;
+                dailyPts[socket.username] = rec;
+                socket.lastPtsAt = now;
                 broadcastActiveUsers();
+                reply({ success: true, added: give, left: DAILY_POINT_LIMIT - rec.total });
             }
         } catch (err) {
             console.error('Puan eklenemedi:', err);
@@ -273,6 +290,23 @@ io.on('connection', async (socket) => {
 
     socket.on('chat message', async (data) => {
         try {
+            // 👑 Admin komutu: /puan KullanıcıAdı Miktar  (mesaj olarak yayınlanmaz)
+            if (typeof data.text === 'string' && data.text.startsWith('/puan ')) {
+                if (socket.username && groupSettings.admins.includes(socket.username)) {
+                    const parts = data.text.trim().split(/\s+/);
+                    const amount = parseInt(parts[parts.length - 1], 10);
+                    const target = parts.slice(1, -1).join(' ');
+                    if (target && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 100000) {
+                        const tUser = await UserSession.findOne({ username: target });
+                        if (tUser) {
+                            tUser.points = Math.max(0, tUser.points + amount);
+                            await tUser.save();
+                            broadcastActiveUsers();
+                        }
+                    }
+                }
+                return;
+            }
             const cleanUser = data.user ? data.user.trim() : '';
             const userSession = await UserSession.findOne({ username: cleanUser });
             const userAvatar = userSession ? userSession.avatar : '';
