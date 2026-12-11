@@ -8,5 +8,5 @@
   { "id": "kis_kupa",      "name": "Kış Festivali Kupası", "price": 0, "reward": true, "css": "linear-gradient(135deg,#3a2a00 0%,#ffd54a 45%,#fff3b0 55%,#7cc8ff 100%)" },
   { "id": "eva01", "name": "Mor Dev (UNİT01", "price": 120, "file": "/public/arkaplan/eva01.jpg" },
   { "id": "eva02", "name": "Asuka ve Unit02", "price": 120, "file": "/public/arkaplan/eva02.jpg" },
-  { "id": "eva123", "name": "Tüm Evalar", "price": 20, "file": "/public/arkaplan/eva123.jpg" }
+  { "id": "eva123", "name": "Tüm Evalar", "price": 120, "file": "/arkaplan/eva123.jpg" }
 ]
