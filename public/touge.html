@@ -132,6 +132,7 @@
     <h2 id="resTitle">KAZANDIN</h2>
     <div class="sub" id="resSub"></div>
     <div id="resStats" class="note"></div>
+    <div id="resPts" class="note" style="font-size:16px;font-weight:800"></div>
     <div style="margin-top:10px">
       <button class="btn" id="resAgain">↻ Tekrar</button>
       <button class="btn alt hidden" id="resNext">Sonraki rakip ▶</button>
@@ -149,6 +150,7 @@
 </div>
 <div id="rotate">📱 Telefonu yan çevir, daha iyi oynarsın</div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
 (() => {
 'use strict';
@@ -214,6 +216,32 @@ let owned = {};
 (function(){ const raw = lsGet(cardsKey, {}); Object.keys(raw).forEach(id => { if (CARD_BY_ID[id] && raw[id] > 0) owned[id] = raw[id]; }); })();
 let prog = lsGet(progKey, { cleared:0, best:{}, car:'' });
 if (typeof prog.cleared !== 'number') prog = { cleared:0, best:{}, car:'' };
+
+/* ======================================================
+   PUAN (sunucudaki mevcut 'add_points' olayı)
+   ====================================================== */
+const REWARD = [2, 3, 4, 6, 8, 12];   // aşamaya göre kazanılan puan (tekrar kazanınca yarısı, ilk kez yenince +3)
+let sock = null, sockReady = false;
+try {
+  if (window.io && user) {
+    sock = io();
+    sock.on('connect', () => { sockReady = false; sock.emit('set-username', { username: user }, r => { sockReady = !!(r && r.success); }); });
+  }
+} catch (e) { sock = null; }
+function sendPoints(n) {
+  return new Promise(res => {
+    if (!sock) { res({ offline:true }); return; }
+    let waited = 0;
+    const go = () => {
+      if (!sockReady && waited < 3000) { waited += 200; setTimeout(go, 200); return; }
+      if (!sockReady) { res({ offline:true }); return; }
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; res({ noack:true }); } }, 3000);
+      sock.emit('add_points', n, r => { if (done) return; done = true; clearTimeout(t); res(r || {}); });
+    };
+    go();
+  });
+}
 
 /* ======================================================
    OYUN SABİTLERİ
@@ -838,7 +866,19 @@ function showResult() {
   $('resSub').textContent = won ? (st.driver + ' (' + CARD_BY_ID[st.rival].name + ') geride kaldı!') : (st.driver + ' seni geçti. Bir daha dene, sen yaparsın!');
   const gap = Math.abs(result.gap).toFixed(0);
   let html = 'Süre: <b>' + fmtT(result.time) + '</b> • Fark: <b>' + gap + ' m</b>';
+  $('resPts').textContent = '';
   if (won) {
+    const firstWin = prog.cleared < stageIdx + 1;
+    let pts = REWARD[stageIdx] || 2;
+    pts = firstWin ? pts + 3 : Math.ceil(pts / 2);
+    $('resPts').textContent = '💰 +' + pts + ' puan hesaplanıyor...';
+    sendPoints(pts).then(r => {
+      let t;
+      if (r.offline) t = user ? '⚠️ Sunucuya bağlanılamadı, puan eklenmedi.' : 'ℹ️ Puan kazanmak için siteye girip kullanıcı adı seçmelisin.';
+      else if (r.success === false) t = '⏳ ' + (r.message || 'Puan limiti doldu');
+      else t = '💰 +' + (typeof r.added === 'number' ? r.added : pts) + ' puan kazandın!' + (typeof r.left === 'number' ? ' (bugün kalan hak: ' + r.left + ')' : '');
+      $('resPts').textContent = t;
+    });
     const b = prog.best[stageIdx];
     if (!b || result.time < b) { prog.best[stageIdx] = +result.time.toFixed(2); html += ' • <b>🎉 Yeni rekor!</b>'; }
     if (prog.cleared < stageIdx + 1) { prog.cleared = stageIdx + 1; html += '<br>🔓 ' + (stageIdx+1 < STAGES.length ? 'Sıradaki rakibin kilidi açıldı!' : 'Tüm rakipleri yendin, efsanesin!'); }
