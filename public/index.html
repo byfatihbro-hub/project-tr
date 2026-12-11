@@ -1394,5 +1394,21 @@
             return text.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); 
         }
     </script>
+        <div id="gizliKapi" style="position:fixed;top:0;left:0;width:34px;height:34px;z-index:99999;opacity:0;"></div>
+    <script>
+    (function () {
+        try {
+            var b = JSON.parse(localStorage.getItem('project_tr_bg') || 'null'), bg = '';
+            if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
+            else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
+            if (bg) { var st = document.createElement('style'); st.textContent = 'body{background:' + bg + ' !important;}'; document.head.appendChild(st); }
+        } catch (e) {}
+        var n = 0, t0 = 0, k = document.getElementById('gizliKapi');
+        if (k) k.addEventListener('click', function () {
+            var now = Date.now(); if (now - t0 > 3000) n = 0; t0 = now; n++;
+            if (n >= 5) { n = 0; location.href = '/gizli.html'; }
+        });
+    })();
+    </script>
 </body>
 </html>
