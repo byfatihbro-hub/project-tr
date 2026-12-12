@@ -1,1 +1,90 @@
-{ "id": "kis2026", "name": "Kış Festivali", "start": "2026-12-11", "end": "2027-01-07" }
+{
+  "id": "kis2026",
+  "name": "Kış Festivali",
+  "start": "2026-12-12",
+  "end": "2027-01-07",
+  "rewardItem": "kis_kupa",
+  "stages": [
+    {
+      "name": "Fırtına Virajı • Tur 1",
+      "driver": "Aylin",
+      "rival": "r12_gordini",
+      "skill": 0.86,
+      "pace": 1.02,
+      "seed": 101,
+      "maxCurve": 7.4,
+      "hairpins": 6,
+      "len": 3400,
+      "reward": 14,
+      "minTime": 50
+    },
+    {
+      "name": "Fırtına Virajı • BOSS",
+      "driver": "Deniz",
+      "rival": "r21_turbo",
+      "skill": 0.97,
+      "pace": 1.22,
+      "seed": 101,
+      "maxCurve": 7.4,
+      "hairpins": 6,
+      "len": 3400,
+      "reward": 16,
+      "minTime": 52,
+      "boss": true
+    },
+    {
+      "name": "Buzul Geçidi • Tur 1",
+      "driver": "Tuna",
+      "rival": "r25_turbo",
+      "skill": 0.92,
+      "pace": 1.04,
+      "seed": 137,
+      "maxCurve": 7.8,
+      "hairpins": 7,
+      "len": 3600,
+      "reward": 18,
+      "minTime": 54
+    },
+    {
+      "name": "Buzul Geçidi • BOSS",
+      "driver": "Ayaz",
+      "rival": "civic_ek9",
+      "skill": 0.98,
+      "pace": 1.24,
+      "seed": 137,
+      "maxCurve": 7.8,
+      "hairpins": 7,
+      "len": 3600,
+      "reward": 22,
+      "minTime": 56,
+      "boss": true
+    },
+    {
+      "name": "Zirve Hattı • Tur 1",
+      "driver": "Berk",
+      "rival": "subaru_spec_d",
+      "skill": 0.95,
+      "pace": 1.06,
+      "seed": 173,
+      "maxCurve": 8.0,
+      "hairpins": 8,
+      "len": 3800,
+      "reward": 26,
+      "minTime": 58
+    },
+    {
+      "name": "Zirve Hattı • FİNAL BOSS",
+      "driver": "Yıldız \"Cosworth\"",
+      "rival": "subaru_cs400",
+      "skill": 0.99,
+      "pace": 1.15,
+      "seed": 173,
+      "maxCurve": 8.0,
+      "hairpins": 8,
+      "len": 3800,
+      "reward": 32,
+      "minTime": 60,
+      "boss": true
+    }
+  ]
+}
