@@ -1410,5 +1410,68 @@
         });
     })();
     </script>
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<style>
+#menuBtn, #menuBackdrop { display: none; }
+@media (max-width: 767px) {
+  .app-container { padding: 6px !important; padding-bottom: max(6px, env(safe-area-inset-bottom)) !important; gap: 0 !important; }
+
+  /* Sol menü: üstte yer kaplamak yerine ☰ ile açılan çekmece */
+  #sidebar { position: fixed !important; top: 0; left: 0; bottom: 0; width: 82%; max-width: 310px; height: 100% !important;
+             flex-direction: column !important; flex-wrap: nowrap !important; overflow-y: auto !important; overflow-x: hidden !important;
+             transform: translateX(-110%); transition: transform .25s ease; z-index: 3000 !important; border-radius: 0 16px 16px 0;
+             background: rgba(12, 22, 42, .96) !important; padding-top: max(15px, env(safe-area-inset-top)); }
+  body.menu-open #sidebar { transform: none; }
+  #sidebar .nav-item { padding: 13px 12px; font-size: 14px; flex-shrink: 0; }
+  #menuBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 2999; }
+  body.menu-open #menuBackdrop { display: block; }
+  #menuBtn { display: inline-block; }
+
+  /* Üst bar */
+  .chat-header { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .chat-header > div:first-child { min-width: 0; flex: 1; gap: 8px !important; }
+  .chat-header > div:first-child > div { min-width: 0; }
+  #headerGroupIcon { width: 30px !important; height: 30px !important; flex-shrink: 0; }
+  #currentRoomTitle { font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #headerUserCount { display: none; }
+  .header-buttons { flex-shrink: 0; gap: 4px; }
+  .header-buttons > div { display: none !important; }   /* radyo sesi kaydırıcısı */
+  .action-btn { white-space: nowrap; padding: 8px 9px; font-size: 13px; }
+
+  /* Mesajlar */
+  #chat { padding: 8px; gap: 8px; margin-bottom: 6px; }
+  .message { max-width: 90%; padding: 8px 11px; }
+
+  /* Mesaj yazma satırı */
+  .input-row { gap: 5px; }
+  #messageInput { min-width: 0; font-size: 16px; padding: 0 10px; }
+  .input-row .aero-btn { flex-shrink: 0; min-height: 44px; }
+  #sttBtn { padding: 0 8px !important; font-size: 12px !important; }
+  #micBtn { padding: 0 11px !important; }
+  .input-row button[type=submit] { padding: 0 12px; font-size: 14px; }
+
+  /* Pencereler (garaj, grup, vb.) */
+  .group-info-modal { width: 94% !important; max-height: 92dvh; padding: 14px; }
+  .col-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .center-screen { width: 92%; }
+}
+</style>
+<script>
+(function () {
+  var hb = document.querySelector('.header-buttons');
+  if (!hb) return;
+  var b = document.createElement('button');
+  b.id = 'menuBtn'; b.className = 'action-btn'; b.type = 'button'; b.textContent = '☰';
+  b.onclick = function () { document.body.classList.toggle('menu-open'); };
+  hb.insertBefore(b, hb.firstChild);
+  var bd = document.createElement('div'); bd.id = 'menuBackdrop';
+  var sb = document.getElementById('sidebar');
+  if (sb && sb.parentNode) sb.parentNode.insertBefore(bd, sb); else document.body.appendChild(bd);
+  bd.onclick = function () { document.body.classList.remove('menu-open'); };
+  if (sb) sb.addEventListener('click', function (e) {
+    if (e.target.closest('.nav-item') && !e.target.closest('button')) setTimeout(function () { document.body.classList.remove('menu-open'); }, 50);
+  });
+})();
+</script>
 </body>
 </html>
