@@ -26,6 +26,7 @@ const userSessionSchema = new mongoose.Schema({
     streak: { type: Number, default: 0 },         // üst üste giriş günü
     tougeCleared: { type: Number, default: 0 },   // Kış Touge'da yenilen rakip sayısı (sunucuda tutulur)
     eventCleared: { type: Number, default: 0 },   // etkinlik aşamalarında yenilen rakip sayısı
+    kusCleared: { type: Number, default: 0 },     // Kuşbakışı Touge'da yenilen rakip sayısı
     ownedItems: { type: Array, default: [] },     // mağazadan alınan eşyalar
     equippedBg: { type: String, default: '' }     // seçili arka plan
 });
@@ -60,6 +61,12 @@ const TOUGE_REWARD = [2, 3, 4, 6, 8, 12];                // rakip sırasına gö
 const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46];         // saniye: bundan hızlı bitiş = hile sayılır
 // Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
 const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.02, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 14, "minTime": 50}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.97, "pace": 1.22, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 16, "minTime": 52, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.04, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 18, "minTime": 54}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.98, "pace": 1.24, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 22, "minTime": 56, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.06, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 26, "minTime": 58}, {"name": "Zirve Hattı • FİNAL BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.99, "pace": 1.15, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 32, "minTime": 60, "boss": true}];
+// 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
+const KUS_FIRST = [20, 25, 30, 35, 60];                  // ilk kez yenince
+const KUS_REPEAT = [2, 2, 3, 3, 5];                      // tekrar yenince
+const KUS_MIN_TIME = [30, 32, 34, 36, 40];               // saniye: bundan kısa süren yarış geçersiz (hile önlemi)
+const KUS_REPEAT_HOURLY = 60;                            // tekrar galibiyetlerden saatte en fazla bu kadar puan (Infinity yaparsan sınırsız)
+const kusHour = {};
 const DAILY_POINT_LIMIT = 40;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
 const dailyPts = {};
 const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
@@ -166,7 +173,7 @@ io.on('connection', async (socket) => {
             }
 
             socket.username = username;
-            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
+            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
             broadcastActiveUsers();
         } catch (err) {
             console.error('Kullanıcı kaydedilemedi:', err);
@@ -274,6 +281,48 @@ io.on('connection', async (socket) => {
             reply({ success: true, added: give, left: limit - rec.total, firstWin: firstWin, cleared: Math.max(cleared, idx + 1), item: item,
                     message: give === 0 ? 'Bugünkü oyun puanı limitin doldu, yarın tekrar gel!' : '' });
         } catch (err) { console.error('touge_finish hatası:', err); reply({ success: false }); }
+    });
+
+    // 🏔️ KUŞBAKIŞI TOUGE: günlük sınır YOK. İlk galibiyet büyük puan, tekrar galibiyet küçük puan (saatlik tavanlı).
+    socket.on('kus_start', async (stage, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        stage = Math.floor(Number(stage));
+        if (!Number.isInteger(stage) || stage < 0 || stage >= KUS_FIRST.length) return reply({ success: false });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            if (stage > (u.kusCleared || 0)) return reply({ success: false, cleared: u.kusCleared || 0, message: 'Bu rakibin kilidi henüz açılmadı.' });
+            socket.kusRun = { stage: stage, t: Date.now() };
+            reply({ success: true, cleared: u.kusCleared || 0 });
+        } catch (err) { console.error('kus_start hatası:', err); reply({ success: false }); }
+    });
+    socket.on('kus_finish', async (data, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        const run = socket.kusRun; socket.kusRun = null;
+        if (!socket.username || !run || !data || Number(data.stage) !== run.stage) return reply({ success: false, message: 'Yarış kaydı bulunamadı.' });
+        if (!data.won) return reply({ success: true, added: 0 });
+        const idx = run.stage, elapsed = (Date.now() - run.t) / 1000;
+        if (elapsed < KUS_MIN_TIME[idx]) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            const cleared = u.kusCleared || 0;
+            if (idx > cleared) return reply({ success: false });
+            const firstWin = idx === cleared;
+            let give = firstWin ? KUS_FIRST[idx] : KUS_REPEAT[idx];
+            if (!firstWin) {   // tekrar galibiyet: saatlik tavan (ilk galibiyetler tavana takılmaz)
+                const now = Date.now(), rec = kusHour[socket.username] && now - kusHour[socket.username].t < 3600000 ? kusHour[socket.username] : { t: now, total: 0 };
+                give = Math.max(0, Math.min(give, KUS_REPEAT_HOURLY - rec.total));
+                rec.total += give; kusHour[socket.username] = rec;
+            }
+            const upd = { $max: { kusCleared: idx + 1 } };
+            if (give > 0) upd.$inc = { points: give };
+            await UserSession.updateOne({ username: socket.username }, upd);
+            broadcastActiveUsers();
+            reply({ success: true, added: give, firstWin: firstWin, cleared: Math.max(cleared, idx + 1),
+                    message: give === 0 ? 'Bu saatlik tekrar-puan tavanı doldu. İlk kez yendiğin rakiplerden puan gelmeye devam eder.' : '' });
+        } catch (err) { console.error('kus_finish hatası:', err); reply({ success: false }); }
     });
 
     // 🎪 Etkinlik bilgisi
