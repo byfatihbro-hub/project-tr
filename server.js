@@ -2,18 +2,18 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const mongoose = require('mongoose');
- 
+
 // Modülleri ayrı klasörden çekiyoruz
 const Message = require('./models/Message');
 const Group = require('./models/Group');
 const Settings = require('./models/Settings');
- 
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
- 
+
 let groupSettings = { icon: '', admins: [] };
- 
+
 // 🟢 VERİTABANI TABANLI AKTİF KULLANICI ŞEMASI (Puanlar ve Koleksiyon eklendi!)
 const userSessionSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
@@ -30,7 +30,7 @@ const userSessionSchema = new mongoose.Schema({
     equippedBg: { type: String, default: '' }     // seçili arka plan
 });
 const UserSession = mongoose.models.UserSession || mongoose.model('UserSession', userSessionSchema);
- 
+
 async function broadcastActiveUsers() {
     try {
         const activeSessions = await UserSession.find({});
@@ -44,28 +44,27 @@ async function broadcastActiveUsers() {
         console.error('Aktif kullanıcılar çekilemedi:', err);
     }
 }
- 
+
 async function broadcastGroups() {
     const groups = await Group.find().sort({ timestamp: 1 });
     io.emit('update_groups', groups);
 }
- 
+
 // 🔐 Gizli bilgiler Render > Environment kısmından gelir (yoksa eski değer kullanılır)
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://fatih:fatih123@cluster0.shfpkht.mongodb.net/project-tr?retryWrites=true&w=majority';
 const ADMIN_PIN = process.env.ADMIN_PIN || '';   // boşsa PIN ile admin olma ve /puan komutu KAPALI
- 
+
 // 🎁 Günlük giriş ödülleri (7 günlük döngü) ve Kış Touge ödülleri
 const DAILY_REWARDS = [5, 6, 8, 10, 12, 15, 25];
 const TOUGE_REWARD = [2, 3, 4, 6, 8, 12];                // rakip sırasına göre
 const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46];         // saniye: bundan hızlı bitiş = hile sayılır
-const EVENT_REWARD = [14, 16, 18, 22];                   // etkinlik aşamaları (oyundaki 7., 8., 9., 10. aşama)
-const EVENT_MIN_TIME = [50, 52, 56, 58];
-const EVENT_ITEM = 'kis_kupa';                           // etkinliği bitirene verilen özel eşya (shop_items.json içinde olmalı)
-const DAILY_POINT_LIMIT = 40;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +40)
+// Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
+const DEFAULT_EVENT_STAGES = [ { reward: 14, minTime: 50 }, { reward: 16, minTime: 52 }, { reward: 18, minTime: 54 }, { reward: 22, minTime: 56 } ];
+const DAILY_POINT_LIMIT = 40;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
 const dailyPts = {};
 const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
- 
+
 // 🛒 Mağaza eşyaları ve etkinlik tarihi ayrı dosyalardan okunur (shop_items.json, etkinlik.json)
 const fs = require('fs');
 const path = require('path');
@@ -78,20 +77,41 @@ const SHOP_ITEMS = (() => {
     return Array.isArray(a) ? a.filter(i => i && /^[a-z0-9_]{2,32}$/.test(String(i.id)) && typeof i.name === 'string' && Number.isFinite(Number(i.price))) : [];
 })();
 const EVENT = loadJson('etkinlik.json', null);
+const clampN = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+function eventStages() {
+    const raw = EVENT && Array.isArray(EVENT.stages) && EVENT.stages.length ? EVENT.stages.slice(0, 12) : DEFAULT_EVENT_STAGES;
+    return raw.map(x => ({
+        reward: Math.floor(clampN(x && x.reward, 1, 80, 14)),
+        minTime: clampN(x && x.minTime, 20, 300, 50),
+        // aşağıdakiler sadece oyuna gösterilmek/kurulmak için istemciye gider
+        name: String((x && x.name) || 'Etkinlik').slice(0, 40),
+        driver: String((x && x.driver) || 'Rakip').slice(0, 40),
+        rival: /^[a-z0-9_]{2,32}$/.test(String(x && x.rival)) ? String(x.rival) : '',
+        skill: clampN(x && x.skill, 0.2, 1, 0.8),
+        pace: clampN(x && x.pace, 0.6, 1.3, 1),
+        boss: !!(x && x.boss),
+        seed: Math.floor(clampN(x && x.seed, 1, 99999, 101)),
+        maxCurve: clampN(x && x.maxCurve, 3, 9, 7),
+        hairpins: Math.floor(clampN(x && x.hairpins, 0, 12, 5)),
+        len: Math.floor(clampN(x && x.len, 1500, 5000, 3400))
+    }));
+}
+const eventItemId = () => (EVENT && /^[a-z0-9_]{2,32}$/.test(String(EVENT.rewardItem)) ? EVENT.rewardItem : 'kis_kupa');
 function eventState() {
     if (!EVENT || !EVENT.id || !/^\d{4}-\d{2}-\d{2}$/.test(String(EVENT.start)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(EVENT.end))) return { active: false };
     const today = trDay();
     const active = today >= EVENT.start && today <= EVENT.end;
-    return { active: active, id: EVENT.id, name: EVENT.name || 'Etkinlik', end: EVENT.end, daysLeft: active ? dayDiff(today, EVENT.end) + 1 : 0 };
+    return { active: active, id: EVENT.id, name: EVENT.name || 'Etkinlik', end: EVENT.end, daysLeft: active ? dayDiff(today, EVENT.end) + 1 : 0,
+             stages: active ? eventStages() : [] };
 }
-const dailyLimit = () => DAILY_POINT_LIMIT + (eventState().active ? 40 : 0);
- 
+const dailyLimit = () => DAILY_POINT_LIMIT + (eventState().active ? 60 : 0);
+
 mongoose.connect(MONGODB_URI)
     .then(async () => {
         console.log('MongoDB Atlas bağlantısı başarılı! 🟢');
         
         await UserSession.updateMany({}, { socketId: 'disconnected' });
- 
+
         let dbSettings = await Settings.findOne({ type: 'global' });
         if (!dbSettings) {
             dbSettings = new Settings({ type: 'global' });
@@ -99,21 +119,21 @@ mongoose.connect(MONGODB_URI)
         }
         groupSettings.icon = dbSettings.icon;
         groupSettings.admins = dbSettings.admins;
- 
+
     }).catch(err => console.error('MongoDB bağlantı hatası:', err));
- 
+
 app.use(express.static('public'));
- 
+
 io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
     
     socket.emit('group_settings', groupSettings);
     broadcastGroups();
     broadcastActiveUsers();
- 
+
     socket.join('global');
     socket.currentRoom = 'global';
- 
+
     socket.on('set-username', async (data, callback) => {
         let username, avatar;
         if (typeof data === 'object') {
@@ -123,7 +143,7 @@ io.on('connection', async (socket) => {
             username = data ? data.trim() : '';
             avatar = '';
         }
- 
+
         if (!username) {
             return callback({ success: false, message: "Geçersiz isim kanka!" });
         }
@@ -144,7 +164,7 @@ io.on('connection', async (socket) => {
                 if (avatar) user.avatar = avatar;
                 await user.save();
             }
- 
+
             socket.username = username;
             callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
             broadcastActiveUsers();
@@ -153,7 +173,7 @@ io.on('connection', async (socket) => {
             callback({ success: false, message: "Kayıt hatası!" });
         }
     });
- 
+
     // 🎁 KUTU AÇMA VE ARAÇ DÜŞÜRME SİSTEMİ
     socket.on('open_box', async (cost, callback) => {
         if (!socket.username) return;
@@ -162,9 +182,9 @@ io.on('connection', async (socket) => {
             if (!user || user.points < cost) {
                 return callback({ success: false, message: "Yetersiz puan kanka!" });
             }
- 
+
             user.points -= cost;
- 
+
             // Çıkabilecek efsane JDM / Koleksiyon arabaları
             const possibleCars = [
                 { name: 'Nissan Skyline GT-R R34 V-Spec', rarity: 'Efsanevi 🌟' },
@@ -174,11 +194,11 @@ io.on('connection', async (socket) => {
                 { name: 'Mitsubishi Lancer Evolution IX', rarity: 'Nadir 🔥' },
                 { name: 'Renault Toros SW (Project TR Special)', rarity: 'Özel Kasa 😎' }
             ];
- 
+
             const wonCar = possibleCars[Math.floor(Math.random() * possibleCars.length)];
             user.inventory.push(wonCar.name);
             await user.save();
- 
+
             callback({ 
                 success: true, 
                 remainingPoints: user.points, 
@@ -190,18 +210,18 @@ io.on('connection', async (socket) => {
             callback({ success: false, message: "Sunucu hatası!" });
         }
     });
- 
+
     // 🎮 ESKİ 'add_points' (herkes kendine puan yazabiliyordu) -> KAPATILDI
     socket.on('add_points', (earnedPoints, cb) => {
         if (typeof cb === 'function') cb({ success: false, message: 'Bu yöntem güvenlik için kapatıldı.' });
     });
- 
+
     // 🏁 KIŞ TOUGE: yarış başlangıcı (sunucu süreyi ölçer). Aşama 0-5 normal, 6-9 etkinlik.
     socket.on('touge_start', async (stage, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
         if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
         stage = Math.floor(Number(stage));
-        if (!Number.isInteger(stage) || stage < 0 || stage >= TOUGE_REWARD.length + EVENT_REWARD.length) return reply({ success: false });
+        if (!Number.isInteger(stage) || stage < 0 || stage >= TOUGE_REWARD.length + eventStages().length) return reply({ success: false });
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return reply({ success: false });
@@ -216,7 +236,7 @@ io.on('connection', async (socket) => {
             reply({ success: true, cleared: u.tougeCleared || 0 });
         } catch (err) { console.error('touge_start hatası:', err); reply({ success: false }); }
     });
- 
+
     // 🏁 KIŞ TOUGE: yarış bitişi (puanı sunucu hesaplar, istemci sadece "kazandım" der)
     socket.on('touge_finish', async (data, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
@@ -226,7 +246,9 @@ io.on('connection', async (socket) => {
         const isEv = run.stage >= TOUGE_REWARD.length;
         const idx = isEv ? run.stage - TOUGE_REWARD.length : run.stage;
         if (isEv && !eventState().active) return reply({ success: false, message: 'Etkinlik sona erdi.' });
-        const minTime = isEv ? EVENT_MIN_TIME[idx] : TOUGE_MIN_TIME[idx];
+        const evList = eventStages();
+        const minTime = isEv ? (evList[idx] || {}).minTime : TOUGE_MIN_TIME[idx];
+        if (!minTime) return reply({ success: false });
         const elapsed = (Date.now() - run.t) / 1000;
         if (elapsed < minTime) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
         try {
@@ -235,7 +257,7 @@ io.on('connection', async (socket) => {
             const cleared = isEv ? (u.eventCleared || 0) : (u.tougeCleared || 0);
             if (idx > cleared) return reply({ success: false });
             const firstWin = idx === cleared;
-            let reward = isEv ? EVENT_REWARD[idx] : TOUGE_REWARD[idx];
+            let reward = isEv ? evList[idx].reward : TOUGE_REWARD[idx];
             reward = firstWin ? reward + 3 : Math.ceil(reward / 2);
             const day = trDay();
             const rec = dailyPts[socket.username] && dailyPts[socket.username].day === day ? dailyPts[socket.username] : { day: day, total: 0 };
@@ -245,7 +267,7 @@ io.on('connection', async (socket) => {
             const upd = { $max: isEv ? { eventCleared: idx + 1 } : { tougeCleared: idx + 1 } };
             if (give > 0) upd.$inc = { points: give };
             let item = '';
-            if (isEv && firstWin && idx === EVENT_REWARD.length - 1 && SHOP_ITEMS.some(i => i.id === EVENT_ITEM)) { upd.$addToSet = { ownedItems: EVENT_ITEM }; item = EVENT_ITEM; }
+            if (isEv && firstWin && idx === evList.length - 1 && SHOP_ITEMS.some(i => i.id === eventItemId())) { upd.$addToSet = { ownedItems: eventItemId() }; item = eventItemId(); }
             await UserSession.updateOne({ username: socket.username }, upd);
             rec.total += give; dailyPts[socket.username] = rec;
             broadcastActiveUsers();
@@ -253,10 +275,10 @@ io.on('connection', async (socket) => {
                     message: give === 0 ? 'Bugünkü oyun puanı limitin doldu, yarın tekrar gel!' : '' });
         } catch (err) { console.error('touge_finish hatası:', err); reply({ success: false }); }
     });
- 
+
     // 🎪 Etkinlik bilgisi
     socket.on('event_status', (cb) => { if (typeof cb === 'function') cb(eventState()); });
- 
+
     // 🛒 GİZLİ MAĞAZA: liste
     socket.on('shop_list', async (cb) => {
         if (typeof cb !== 'function') return;
@@ -272,7 +294,7 @@ io.on('connection', async (socket) => {
             cb({ success: true, points: u.points, equipped: u.equippedBg || '', event: ev, items: items });
         } catch (err) { console.error('shop_list hatası:', err); cb({ success: false }); }
     });
- 
+
     // 🛒 GİZLİ MAĞAZA: satın al (puan düşme ve eşya ekleme tek işlemde, çift tıklamada iki kere almaz)
     socket.on('shop_buy', async (id, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
@@ -297,7 +319,7 @@ io.on('connection', async (socket) => {
             reply({ success: true, points: r.points });
         } catch (err) { console.error('shop_buy hatası:', err); reply({ success: false }); }
     });
- 
+
     // 🛒 GİZLİ MAĞAZA: arka planı seç ('' = varsayılana dön)
     socket.on('shop_equip', async (id, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
@@ -312,7 +334,7 @@ io.on('connection', async (socket) => {
             reply({ success: true, equipped: id, css: it.css || '', file: it.file || '' });
         } catch (err) { console.error('shop_equip hatası:', err); reply({ success: false }); }
     });
- 
+
     // 🎁 GÜNLÜK GİRİŞ ÖDÜLÜ: durum
     socket.on('daily_status', async (cb) => {
         if (typeof cb !== 'function') return;
@@ -328,7 +350,7 @@ io.on('connection', async (socket) => {
                  nextIndex: claimedToday ? null : streak % DAILY_REWARDS.length, points: u.points });
         } catch (err) { console.error('daily_status hatası:', err); cb({ success: false }); }
     });
- 
+
     // 🎁 GÜNLÜK GİRİŞ ÖDÜLÜ: al (günde 1 kez, sunucu tarihine göre)
     socket.on('daily_claim', async (cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
@@ -351,14 +373,14 @@ io.on('connection', async (socket) => {
             reply({ success: true, reward: reward, index: idx, streak: newStreak, points: r.points });
         } catch (err) { console.error('daily_claim hatası:', err); reply({ success: false }); }
     });
- 
+
     socket.on('switch_room', async (newRoomId) => {
         if (socket.currentRoom) {
             socket.leave(socket.currentRoom);
         }
         socket.join(newRoomId);
         socket.currentRoom = newRoomId;
- 
+
         try {
             const roomMessages = await Message.find({ roomId: newRoomId }).sort({ timestamp: 1 }).limit(100);
             socket.emit('room_history', roomMessages);
@@ -366,7 +388,7 @@ io.on('connection', async (socket) => {
             console.error('Oda geçmişi çekilemedi:', err);
         }
     });
- 
+
     socket.on('create_group', async (groupName) => {
         if (!groupName || groupName.trim() === '') return;
         const gId = 'group-' + Date.now();
@@ -378,7 +400,7 @@ io.on('connection', async (socket) => {
             console.error('Grup oluşturulamadı:', err);
         }
     });
- 
+
     socket.on('delete_group', async (roomId) => {
         if (groupSettings.admins.includes(socket.username)) {
             try {
@@ -391,7 +413,7 @@ io.on('connection', async (socket) => {
             }
         }
     });
- 
+
     socket.on('update_avatar', async (avatarUrl) => {
         if (socket.username) {
             try {
@@ -402,7 +424,7 @@ io.on('connection', async (socket) => {
             }
         }
     });
- 
+
     socket.on('change_group_icon', async (newUrl) => {
         if (groupSettings.admins.includes(socket.username)) {
             groupSettings.icon = newUrl;
@@ -410,7 +432,7 @@ io.on('connection', async (socket) => {
             io.emit('group_settings', groupSettings);
         }
     });
- 
+
     socket.on('claim_admin', async (pin) => {
         if (ADMIN_PIN && pin === ADMIN_PIN && socket.username) {
             if (!groupSettings.admins.includes(socket.username)) {
@@ -420,7 +442,7 @@ io.on('connection', async (socket) => {
             }
         }
     });
- 
+
     socket.on('make_admin', async (targetUser) => {
         if (groupSettings.admins.includes(socket.username) && !groupSettings.admins.includes(targetUser)) {
             groupSettings.admins.push(targetUser);
@@ -428,7 +450,7 @@ io.on('connection', async (socket) => {
             io.emit('group_settings', groupSettings);
         }
     });
- 
+
     socket.on('toggle_pin', async (msgId) => {
         if (groupSettings.admins.includes(socket.username)) {
             try {
@@ -443,7 +465,7 @@ io.on('connection', async (socket) => {
             }
         }
     });
- 
+
     socket.on('delete_message', async (msgId) => {
         if (groupSettings.admins.includes(socket.username)) {
             try {
@@ -458,7 +480,7 @@ io.on('connection', async (socket) => {
             }
         }
     });
- 
+
     socket.on('chat message', async (data) => {
         try {
             // 👑 Admin komutu: /puan KullanıcıAdı Miktar YöneticiPIN  (mesaj olarak yayınlanmaz, sunucuda kalır)
@@ -483,7 +505,7 @@ io.on('connection', async (socket) => {
             const userSession = await UserSession.findOne({ username: cleanUser });
             const userAvatar = userSession ? userSession.avatar : '';
             const targetRoom = data.roomId || socket.currentRoom || 'global';
- 
+
             const newMessage = new Message({
                 user: cleanUser,
                 text: data.text,
@@ -495,13 +517,13 @@ io.on('connection', async (socket) => {
                 pinned: false
             });
             await newMessage.save();
- 
+
             io.to(targetRoom).emit('chat message', newMessage);
         } catch (err) {
             console.error('Mesaj kaydedilemedi:', err);
         }
     });
- 
+
     socket.on('disconnect', async () => {
         if (socket.username) {
             await UserSession.updateOne({ username: socket.username }, { socketId: 'offline' });
@@ -509,7 +531,7 @@ io.on('connection', async (socket) => {
         }
     });
 });
- 
+
 setInterval(async () => {
     try {
         const fourDaysAgo = new Date(Date.now() - (4 * 24 * 60 * 60 * 1000));
@@ -521,9 +543,8 @@ setInterval(async () => {
         console.error('Otomatik temizleme hatası:', err);
     }
 }, 60 * 60 * 1000);
- 
+
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
     console.log(`Sunucu ayakta! Port: ${PORT}`);
 });
- 
