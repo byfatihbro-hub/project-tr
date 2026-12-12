@@ -199,21 +199,84 @@ const CARDS = [
 const CARD_BY_ID = {}; CARDS.forEach(c => CARD_BY_ID[c.id] = c);
 const STARTER = { id:'starter', name:'Başlangıç Arabası', rarity:'normal', body:'#d8dde8', acc:'#2a5bd7', starter:true };
 const cardImg = id => '/cars/' + id + '.webp';
+const clampV = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ======================================================
+   🚗 GERÇEK ARAÇ BİLGİLERİ
+   hp = kart üzerindeki motor gücü, kg = yaklaşık boş ağırlık, kmh = yaklaşık maksimum hız,
+   drive = çekiş, grip = yol tutuş (1.0 = normal), ev = elektrikli (hızlı kalkış).
+   legacy:true = ESKİ nadirlik değerleri korunur (Renault 12 / Toros ailesi bilerek bu şekilde bırakıldı).
+   YENİ KART EKLERKEN: CARDS listesine kartı, buraya da bir satır ekle. Satır yazmazsan nadirliğe göre eski değerler kullanılır.
+   ====================================================== */
+const SPECS = {
+  starter:            { hp:100, kg:1100, kmh:185, drive:'FWD', grip:.95 },
+  subaru_spec_d:      { hp:300, kg:1470, kmh:250, drive:'AWD', grip:1.16 },
+  subaru_cs400:       { hp:395, kg:1540, kmh:250, drive:'AWD', grip:1.18 },
+  civic_ek9:          { hp:220, kg:1000, kmh:245, drive:'FWD', grip:1.14 },
+  r25_turbo:          { hp:205, kg:1400, kmh:235, drive:'FWD', grip:.93 },
+  r21_turbo:          { hp:175, kg:1215, kmh:227, drive:'FWD', grip:.98 },
+  r5_turbo:           { hp:160, kg:1000, kmh:200, drive:'RWD', grip:1.03 },
+  civic_eg6:          { hp:170, kg:1050, kmh:215, drive:'FWD', grip:1.06 },
+  renault_filante:    { hp:245, kg:1820, kmh:200, drive:'FWD', grip:.95 },
+  r19_europa:         { hp:90,  kg:1000, kmh:175, drive:'FWD', grip:.95 },
+  clio_esprit_alpine: { hp:145, kg:1250, kmh:180, drive:'FWD', grip:1.0 },
+  clio_6:             { hp:115, kg:1150, kmh:190, drive:'FWD', grip:1.0 },
+  twingo_etech:       { hp:82,  kg:1200, kmh:130, drive:'FWD', grip:.92, ev:true },
+  tofas_dogan_slx:    { hp:83,  kg:1000, kmh:160, drive:'RWD', grip:.90 },
+  civic_es:           { hp:110, kg:1100, kmh:195, drive:'FWD', grip:.96 },
+  r5_etech:           { hp:150, kg:1450, kmh:150, drive:'FWD', grip:1.0, ev:true },
+  twingo_90s:         { hp:55,  kg:800,  kmh:145, drive:'FWD', grip:.90 },
+  kia_carnival:       { hp:144, kg:1900, kmh:175, drive:'FWD', grip:.78 },
+  // Renault 12 ailesi: eski değerler
+  r12_gordini:        { hp:125, kg:900,  drive:'FWD', legacy:true },
+  r12_sw:             { hp:72,  kg:1000, drive:'FWD', legacy:true },
+  r12_gts:            { hp:72,  kg:950,  drive:'FWD', legacy:true }
+};
+function deriveStats(card) {
+  const sp = SPECS[card.id] || null, r = RARITY[card.rarity] || RARITY.normal;
+  if (!sp || sp.legacy) {
+    return { top: r.top, grip: r.grip, accelT: 5.5, kmh: Math.round(r.top * 230), hp: sp ? sp.hp : 0, drive: sp ? sp.drive : '', legacy: true };
+  }
+  const top = 0.78 + 0.30 * clampV((sp.kmh - 130) / 130, 0, 1);
+  const pw = sp.hp / (sp.kg / 1000);                      // beygir / ton
+  let accelT = clampV(9.0 - 0.0205 * pw, 3.8, 8);         // tepe hıza ulaşma süresi (sn)
+  if (sp.ev) accelT *= 0.85;
+  const grip = typeof sp.grip === 'number' ? sp.grip : (sp.drive === 'AWD' ? 1.10 : sp.drive === 'RWD' ? 0.95 : 0.97);
+  return { top, grip, accelT, kmh: sp.kmh, hp: sp.hp, drive: sp.drive };
+}
 
 // Rakip aşamaları: skill 0..1 (rakibin viraj ve drift becerisi)
-const STAGES = [
-  { name:'Uludağ Gecesi',   driver:'Murat',  rival:'tofas_dogan_slx', skill:.34, seed:11, maxCurve:4.0, hairpins:0, len:2300 },
-  { name:'Kartalkaya',      driver:'Selin',  rival:'r19_europa',      skill:.50, seed:23, maxCurve:5.0, hairpins:1, len:2500 },
-  { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
-  { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
-  { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
-  { boss:true, name:'Zigana BOSS',     driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
-  // ❄ KIŞ FESTİVALİ (etkinlik) aşamaları: 2 özel pist, 4 rakip
-  { event:true, name:'Fırtına Virajı • Tur 1',  driver:'Aylin',  rival:'r12_gordini', skill:.82, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { event:true, boss:true, name:'Fırtına Virajı • BOSS',  driver:'Deniz',  rival:'r21_turbo',   skill:.88, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { event:true, name:'Buzul Geçidi • Tur 1',    driver:'Tuna',   rival:'r5_turbo',    skill:.92, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { event:true, boss:true, name:'Buzul Geçidi • FİNAL BOSS',    driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.90, seed:137, maxCurve:7.8, hairpins:7, len:3600 }
+const BASE = [
+  { name:'Uludağ Gecesi',   driver:'Murat',  rival:'tofas_dogan_slx', skill:.34, pace:.856, seed:11, maxCurve:4.0, hairpins:0, len:2300 },
+  { name:'Kartalkaya',      driver:'Selin',  rival:'r19_europa',      skill:.50, pace:.894, seed:23, maxCurve:5.0, hairpins:1, len:2500 },
+  { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, pace:.859, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
+  { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, pace:.943, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
+  { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, pace:.897, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
+  { boss:true, name:'Zigana BOSS', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.94, pace:.931, seed:67, maxCurve:7.6, hairpins:5, len:3300 }
 ];
+// ❄ Etkinlik aşamaları: normalde sunucudaki etkinlik.json'dan gelir. Bu liste sunucu liste göndermezse kullanılır.
+const DEFAULT_EVENT = [
+  { name:'Fırtına Virajı • Tur 1',     driver:'Aylin',  rival:'r12_gordini',  skill:.84, pace:.99,  seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo',  skill:.90, pace:1.0,  seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { name:'Buzul Geçidi • Tur 1',       driver:'Tuna',   rival:'r25_turbo',    skill:.92, pace:.98,  seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { boss:true, name:'Buzul Geçidi • BOSS',   driver:'Ayaz',  rival:'civic_ek9',  skill:.94, pace:.98,  seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { name:'Zirve Hattı • Tur 1',        driver:'Berk',   rival:'subaru_spec_d',skill:.94, pace:.98,  seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { boss:true, name:'Zirve Hattı • FİNAL BOSS', driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.96, pace:1.0, seed:173, maxCurve:8.0, hairpins:8, len:3800 }
+].map(x => Object.assign({ event:true }, x));
+let STAGES = BASE.concat(DEFAULT_EVENT);
+function rebuildStages() {
+  let ev = DEFAULT_EVENT;
+  if (eventInfo && Array.isArray(eventInfo.stages) && eventInfo.stages.length) {
+    ev = eventInfo.stages.slice(0, 12).map(x => ({
+      event: true, boss: !!x.boss, name: String(x.name || 'Etkinlik').slice(0, 40), driver: String(x.driver || 'Rakip').slice(0, 40),
+      rival: CARD_BY_ID[x.rival] ? x.rival : 'tofas_dogan_slx',
+      skill: clampV(Number(x.skill) || .8, .2, 1), pace: clampV(Number(x.pace) || 1, .6, 1.3),
+      seed: Math.floor(clampV(Number(x.seed) || 101, 1, 99999)), maxCurve: clampV(Number(x.maxCurve) || 7, 3, 9),
+      hairpins: Math.floor(clampV(Number(x.hairpins) || 5, 0, 12)), len: Math.floor(clampV(Number(x.len) || 3400, 1500, 5000))
+    }));
+  }
+  STAGES = BASE.concat(ev);
+}
 const BASE_STAGES = 6;       // normal aşama sayısı
 let eventInfo = null;        // sunucudan gelir: { active, name, daysLeft, ... }
 const isLocked = i => i < BASE_STAGES ? i > prog.cleared : (i - BASE_STAGES) > (prog.ev || 0);
@@ -249,7 +312,7 @@ try {
           if (typeof r.eventCleared === 'number') prog.ev = r.eventCleared;
           lsSet(progKey, prog);
         }
-        if (sockReady && r.event) eventInfo = r.event;
+        if (sockReady && r.event) { eventInfo = r.event; rebuildStages(); }
         if (sockReady && state === 'menu') { if (isLocked(stageIdx) || (STAGES[stageIdx].event && !(eventInfo && eventInfo.active))) stageIdx = Math.min(prog.cleared, BASE_STAGES-1); renderMenu(); }
       });
     });
@@ -370,19 +433,16 @@ let snow = [], sparks = [], smoke = [];
 const dbg = { bot:false, get P(){return P;}, get R(){return Rv;}, get state(){return state;}, get T(){return T;} };
 window.__tg = dbg;
 
-function carStats(card) {
-  const r = RARITY[card.rarity];
-  return { top: r.top, grip: r.grip };
-}
+function carStats(card) { return deriveStats(card); }
 
 function newRace(si, card) {
   stageIdx = si;
   const st = STAGES[si];
   T = buildTrack(st); T.event = !!st.event;
   const my = carStats(card), rc = CARD_BY_ID[st.rival], rs = carStats(rc);
-  P = { card, z: PLAYER_Z, x: -0.35, speed: 0, max: REF*my.top, grip: my.grip,
+  P = { card, z: PLAYER_Z, x: -0.35, speed: 0, max: REF*my.top, grip: my.grip, accelT: my.accelT, kmh: my.kmh,
         steer: 0, drift:false, charge:0, boost:0, angle:0, brakeOn:false, hit:0, finishedAt:-1 };
-  Rv = { card: rc, z: PLAYER_Z, x: 0.45, speed: 0, max: REF*rs.top*((st.event ? 0.82 : 0.74)+0.20*st.skill), skill: st.skill, boss: !!st.boss, turbo: 0, turboCd: 8,
+  Rv = { card: rc, z: PLAYER_Z, x: 0.45, speed: 0, max: REF*rs.top*(typeof st.pace === 'number' ? st.pace : 0.9), accelT: Math.max(3.8, rs.accelT*0.95), skill: st.skill, boss: !!st.boss, turbo: 0, turboCd: 8,
          mist:0, mistT: 2+Math.random()*3, finishedAt:-1, brakeOn:false };
   raceTime = 0; countT = 0; finishT = 0; result = null; shake = 0; bgOff = 0;
   sparks = []; smoke = [];
@@ -449,7 +509,7 @@ function updatePlayer(dt) {
   const maxNow = P.boost > 0 ? P.max*1.14 : P.max;
   if (state === 'race' || state === 'finish') {
     if (inp.brake) P.speed -= P.max/1.5*dt;
-    else if (P.speed < maxNow) P.speed += (P.max/5.5) * (P.boost>0?2.2:1) * dt;
+    else if (P.speed < maxNow) P.speed += (P.max/P.accelT) * (P.boost>0?2.2:1) * dt;
     else P.speed -= (P.max/4)*dt;
     if (state === 'finish' && !inp.brake) P.speed -= P.max/2*dt;
   }
@@ -499,20 +559,23 @@ function updateRival(dt) {
   // hafif lastik bandı
   const gap = P.z - Rv.z;
   if (state === 'race') {
-    if (gap > 1500) targetSp *= 1 + Math.min(.07, (gap-1500)/40000);
+    if (Rv.boss) { if (gap > 600) targetSp *= 1 + Math.min(.12, (gap-600)/15000); }   // boss: kaçmana izin vermez
+    else if (gap > 1500) targetSp *= 1 + Math.min(.07, (gap-1500)/40000);
     if (gap < -1500) targetSp *= 1 - Math.min(.05, (-gap-1500)/50000);
   }
   const tgt = targetSp * REF;
   if (state === 'finish') {
     Rv.speed = Math.max(0, Rv.speed - Rv.max/2*dt);
-  } else if (Rv.speed < tgt) { Rv.speed += Rv.max/5.2*dt; Rv.brakeOn = false; if (Rv.speed > tgt) Rv.speed = tgt; }
+  } else if (Rv.speed < tgt) { Rv.speed += Rv.max/Rv.accelT*dt; Rv.brakeOn = false; if (Rv.speed > tgt) Rv.speed = tgt; }
   else { Rv.speed -= Rv.max/1.7*dt; Rv.brakeOn = true; if (Rv.speed < tgt) Rv.speed = tgt; }
   Rv.speed = Math.max(0, Rv.speed);
   // çizgi
   const sc = curveAhead(Rv.z, 8);
-  let tx = Math.max(-.55, Math.min(.55, sc*0.1));
+  let tx = Math.max(-.55, Math.min(.55, sc*0.1)), lat = 1.6;
+  const ahead = Rv.z - P.z;
+  if (Rv.boss && state === 'race' && ahead > 0 && ahead < 2500) { tx = Math.max(-.85, Math.min(.85, P.x*0.95)); lat = 2.6; }   // boss: geçmeni engeller
   if (state==='finish') tx = 0;
-  Rv.x += (tx - Rv.x) * Math.min(1, 1.6*dt);
+  Rv.x += (tx - Rv.x) * Math.min(1, lat*dt);
   Rv.z += Rv.speed * dt;
 }
 
@@ -894,7 +957,7 @@ function drawIdle() {
    ====================================================== */
 const fmtT = t => { const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(1); };
 function updateHud() {
-  $('spd').textContent = Math.round(P.speed/REF*230);
+  $('spd').textContent = Math.round(P.speed / P.max * P.kmh);
   $('hudTime').textContent = fmtT(raceTime);
   const gap = (P.z - Rv.z)/100;  // metre
   const ag = Math.abs(gap);
@@ -936,7 +999,7 @@ function showResult() {
     const b = prog.best[stageIdx];
     if (!b || result.time < b) { prog.best[stageIdx] = +result.time.toFixed(2); html += ' • <b>🎉 Yeni rekor!</b>'; }
     const isEv = !!st.event, evIdx = stageIdx - BASE_STAGES;
-    if (isEv) { if ((prog.ev||0) < evIdx + 1) { prog.ev = evIdx + 1; html += '<br>🔓 ' + (evIdx+1 < 4 ? 'Etkinliğin sıradaki rakibi açıldı!' : '🏆 Etkinliği bitirdin!'); } }
+    if (isEv) { if ((prog.ev||0) < evIdx + 1) { prog.ev = evIdx + 1; html += '<br>🔓 ' + (evIdx+1 < STAGES.length - BASE_STAGES ? 'Etkinliğin sıradaki rakibi açıldı!' : '🏆 Etkinliği bitirdin!'); } }
     else if (prog.cleared < stageIdx + 1) { prog.cleared = stageIdx + 1; html += '<br>🔓 ' + (stageIdx+1 < BASE_STAGES ? 'Sıradaki rakibin kilidi açıldı!' : 'Tüm rakipleri yendin, efsanesin!'); }
     lsSet(progKey, prog);
   }
@@ -1088,9 +1151,15 @@ function ownedList() {
   return l.length ? l : [STARTER];
 }
 function statBars(card) {
-  const r = RARITY[card.rarity];
-  const hizP = Math.round((r.top-.8)/.3*100), gripP = Math.round((r.grip-.75)/.5*100);
-  return '<div class="stat">Hız <i><s style="width:'+hizP+'%"></s></i></div><div class="stat">Yol tutuş <i><s style="width:'+gripP+'%"></s></i></div>';
+  const d = deriveStats(card);
+  const hizP = Math.round(clampV((d.kmh - 120) / 150, 0, 1) * 100);
+  const hzlP = Math.round(clampV((8 - d.accelT) / 4.2, 0, 1) * 100);
+  const gripP = Math.round(clampV((d.grip - .75) / .45, 0, 1) * 100);
+  const line = (d.hp ? d.hp + ' HP • ' : '') + d.kmh + ' km/h' + (d.drive ? ' • ' + d.drive : '');
+  return '<div class="note" style="margin:4px 0;font-size:11px">' + line + '</div>' +
+    '<div class="stat">Hız <i><s style="width:'+hizP+'%"></s></i></div>' +
+    '<div class="stat">Hızlanma <i><s style="width:'+hzlP+'%"></s></i></div>' +
+    '<div class="stat">Yol tutuş <i><s style="width:'+gripP+'%"></s></i></div>';
 }
 function selCard() { return CARD_BY_ID[selCarId] || STARTER; }
 function renderMenu() {
