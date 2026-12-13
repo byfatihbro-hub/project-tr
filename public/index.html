@@ -1412,8 +1412,9 @@
     })();
     </script>
 <!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
 <style>
-#menuBtn, #menuBackdrop { display: none; }
+#menuBtn, #menuBackdrop, #mobVol { display: none; }
 @media (max-width: 767px) {
   .app-container { padding: 6px !important; padding-bottom: max(6px, env(safe-area-inset-bottom)) !important; gap: 0 !important; }
 
@@ -1424,6 +1425,8 @@
              background: rgba(12, 22, 42, .96) !important; padding-top: max(15px, env(safe-area-inset-top)); }
   body.menu-open #sidebar { transform: none; }
   #sidebar .nav-item { padding: 13px 12px; font-size: 14px; flex-shrink: 0; }
+  #mobVol { display: block; padding: 8px 6px 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.12); flex-shrink: 0; }
+  #mobVol input { height: 28px; }
   #menuBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 2999; }
   body.menu-open #menuBackdrop { display: block; }
   #menuBtn { display: inline-block; }
@@ -1472,6 +1475,32 @@
   if (sb) sb.addEventListener('click', function (e) {
     if (e.target.closest('.nav-item') && !e.target.closest('button')) setTimeout(function () { document.body.classList.remove('menu-open'); }, 50);
   });
+
+  /* 📻 Telefonda müzik sesi: menüdeki kaydırıcı (iPhone'da audio.volume çalışmaz, o yüzden WebAudio ile kısılır) */
+  try {
+    var vs = document.getElementById('volumeSlider');
+    if (sb && vs && typeof bgAudio !== 'undefined') {
+      var box = document.createElement('div');
+      box.id = 'mobVol';
+      box.innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:4px">📻 Müzik sesi</div><input type="range" min="0" max="1" step="0.05" style="width:100%">';
+      var title = sb.querySelector('.sidebar-title');
+      if (title && title.nextSibling) sb.insertBefore(box, title.nextSibling); else sb.appendChild(box);
+      var r = box.querySelector('input'); r.value = vs.value;
+      var ctxA = null, gainNode = null;
+      var wire = function () {
+        if (gainNode) { if (ctxA.state === 'suspended') ctxA.resume(); return; }
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext; ctxA = new AC();
+          var src = ctxA.createMediaElementSource(bgAudio); gainNode = ctxA.createGain();
+          gainNode.gain.value = parseFloat(r.value); src.connect(gainNode); gainNode.connect(ctxA.destination); bgAudio.volume = 1;
+          if (ctxA.state === 'suspended') ctxA.resume();
+        } catch (e) { gainNode = null; }
+      };
+      var apply = function () { vs.value = r.value; if (gainNode) gainNode.gain.value = parseFloat(r.value); else bgAudio.volume = parseFloat(r.value); };
+      r.addEventListener('pointerdown', wire); r.addEventListener('touchstart', wire, { passive: true });
+      r.addEventListener('input', function () { wire(); apply(); });
+    }
+  } catch (e) {}
 })();
 </script>
 </body>
