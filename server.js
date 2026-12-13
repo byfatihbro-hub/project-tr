@@ -28,7 +28,8 @@ const userSessionSchema = new mongoose.Schema({
     eventCleared: { type: Number, default: 0 },   // etkinlik aşamalarında yenilen rakip sayısı
     kusCleared: { type: Number, default: 0 },     // Kuşbakışı Touge'da yenilen rakip sayısı
     ownedItems: { type: Array, default: [] },     // mağazadan alınan eşyalar
-    equippedBg: { type: String, default: '' }     // seçili arka plan
+    equippedBg: { type: String, default: '' },    // seçili arka plan
+    carMods: { type: Array, default: [] }         // araç modifiyeleri: 'araba_id:parca:seviye' (ör. civic_ek9:engine:2)
 });
 const UserSession = mongoose.models.UserSession || mongoose.model('UserSession', userSessionSchema);
 
@@ -61,6 +62,22 @@ const TOUGE_REWARD = [2, 3, 4, 6, 8, 12];                // rakip sırasına gö
 const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46];         // saniye: bundan hızlı bitiş = hile sayılır
 // Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
 const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.02, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 14, "minTime": 50}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.97, "pace": 1.22, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 16, "minTime": 52, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.04, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 18, "minTime": 54}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.98, "pace": 1.24, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 22, "minTime": 56, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.06, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 26, "minTime": 58}, {"name": "Zirve Hattı • FİNAL BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.99, "pace": 1.15, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 32, "minTime": 60, "boss": true}];
+// 🔧 ARAÇ MODİFİYE: her parça 3 seviye, puanla alınır (puan sunucuda düşer)
+const MOD_PARTS = {
+    engine: { name: 'Motor',  cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
+    tires:  { name: 'Lastik', cost: [30, 60, 110] },   // seviye başına +%4 yol tutuş
+    turbo:  { name: 'Turbo',  cost: [35, 70, 120] }    // seviye başına -%6 hızlanma süresi
+};
+function modsMap(arr) {
+    const m = {};
+    (Array.isArray(arr) ? arr : []).forEach(e => {
+        const p = String(e).split(':'), lv = parseInt(p[2], 10);
+        if (p.length === 3 && MOD_PARTS[p[1]] && lv >= 1 && lv <= 3) { m[p[0]] = m[p[0]] || {}; m[p[0]][p[1]] = Math.max(m[p[0]][p[1]] || 0, lv); }
+    });
+    return m;
+}
+const groupRate = {};   // grup kurma hız sınırı
+const MIN_TIME_SLACK = 0.9;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
 // 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
 const KUS_FIRST = [20, 25, 30, 35, 60];                  // ilk kez yenince
 const KUS_REPEAT = [2, 2, 3, 3, 5];                      // tekrar yenince
@@ -173,7 +190,7 @@ io.on('connection', async (socket) => {
             }
 
             socket.username = username;
-            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
+            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsMap(user.carMods), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
             broadcastActiveUsers();
         } catch (err) {
             console.error('Kullanıcı kaydedilemedi:', err);
@@ -257,7 +274,7 @@ io.on('connection', async (socket) => {
         const minTime = isEv ? (evList[idx] || {}).minTime : TOUGE_MIN_TIME[idx];
         if (!minTime) return reply({ success: false });
         const elapsed = (Date.now() - run.t) / 1000;
-        if (elapsed < minTime) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
+        if (elapsed < minTime * MIN_TIME_SLACK) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return reply({ success: false });
@@ -303,7 +320,7 @@ io.on('connection', async (socket) => {
         if (!socket.username || !run || !data || Number(data.stage) !== run.stage) return reply({ success: false, message: 'Yarış kaydı bulunamadı.' });
         if (!data.won) return reply({ success: true, added: 0 });
         const idx = run.stage, elapsed = (Date.now() - run.t) / 1000;
-        if (elapsed < KUS_MIN_TIME[idx]) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
+        if (elapsed < KUS_MIN_TIME[idx] * MIN_TIME_SLACK) return reply({ success: false, message: 'Süre geçersiz, puan verilmedi.' });
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return reply({ success: false });
@@ -325,18 +342,51 @@ io.on('connection', async (socket) => {
         } catch (err) { console.error('kus_finish hatası:', err); reply({ success: false }); }
     });
 
+    // 🔧 ARAÇ MODİFİYE: liste ve satın alma
+    socket.on('mods_get', async (cb) => {
+        if (typeof cb !== 'function') return;
+        if (!socket.username) return cb({ success: false, message: 'Giriş yapmamışsın.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return cb({ success: false });
+            cb({ success: true, points: u.points, mods: modsMap(u.carMods), parts: MOD_PARTS });
+        } catch (err) { console.error('mods_get hatası:', err); cb({ success: false }); }
+    });
+    socket.on('mod_buy', async (data, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        const car = data && String(data.car), part = data && String(data.part);
+        if (!/^[a-z0-9_]{2,32}$/.test(car || '') || !MOD_PARTS[part]) return reply({ success: false, message: 'Geçersiz parça.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            const cur = ((modsMap(u.carMods)[car] || {})[part]) || 0;
+            if (cur >= 3) return reply({ success: false, message: 'Bu parça zaten son seviyede.' });
+            const cost = MOD_PARTS[part].cost[cur], nxt = car + ':' + part + ':' + (cur + 1), prev = cur > 0 ? car + ':' + part + ':' + cur : null;
+            const filter = { username: socket.username, points: { $gte: cost }, carMods: { $ne: nxt } };
+            if (prev) filter.$and = [{ carMods: prev }];
+            const r = await UserSession.findOneAndUpdate(filter, { $inc: { points: -cost }, $push: { carMods: nxt } }, { new: true });
+            if (!r) return reply({ success: false, message: 'Yetersiz puan kanka!' });
+            broadcastActiveUsers();
+            reply({ success: true, points: r.points, mods: modsMap(r.carMods), level: cur + 1 });
+        } catch (err) { console.error('mod_buy hatası:', err); reply({ success: false }); }
+    });
+
     // 🎪 Etkinlik bilgisi
     socket.on('event_status', (cb) => { if (typeof cb === 'function') cb(eventState()); });
 
     // 🛒 GİZLİ MAĞAZA: liste
-    socket.on('shop_list', async (cb) => {
+    socket.on('shop_list', async (a, b) => {
+        const cb = typeof a === 'function' ? a : b;
         if (typeof cb !== 'function') return;
+        const market = !!(a && typeof a === 'object' && a.scope === 'market');   // ARKA PLAN MARKETİ ayrı liste, gizli mağaza ayrı
         if (!socket.username) return cb({ success: false, message: 'Giriş yapmamışsın.' });
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return cb({ success: false });
             const owned = u.ownedItems || [], ev = eventState();
             const items = SHOP_ITEMS
+                .filter(it => !!it.market === market)
                 .filter(it => owned.includes(it.id) || (!it.reward && (!it.event || (ev.active && ev.id === it.event))))
                 .map(it => ({ id: it.id, name: it.name, price: Math.max(0, Math.floor(Number(it.price))), css: it.css || '', file: it.file || '',
                               event: it.event || '', owned: owned.includes(it.id), equipped: u.equippedBg === it.id }));
@@ -438,28 +488,42 @@ io.on('connection', async (socket) => {
         }
     });
 
-    socket.on('create_group', async (groupName) => {
-        if (!groupName || groupName.trim() === '') return;
-        const gId = 'group-' + Date.now();
+    socket.on('create_group', async (groupName, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Önce giriş yapmalısın.' });
+        const name = String(groupName || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+        if (name.length < 2) return reply({ success: false, message: 'Grup adı en az 2 harf olmalı.' });
+        const now = Date.now();
+        if (now - (groupRate[socket.username] || 0) < 5000) return reply({ success: false, message: 'Biraz yavaş kanka, birkaç saniye bekle.' });
         try {
-            const newGroup = new Group({ roomId: gId, name: groupName.trim() });
+            if ((await Group.countDocuments()) >= 40) return reply({ success: false, message: 'En fazla 40 grup olabilir, önce eskileri silin.' });
+            const exists = await Group.findOne({ name: name });
+            if (exists) return reply({ success: false, message: 'Bu isimde bir grup zaten var.' });
+            groupRate[socket.username] = now;
+            const gId = 'group-' + now + '-' + Math.floor(Math.random() * 1000);
+            const newGroup = new Group({ roomId: gId, name: name, owner: socket.username });
             await newGroup.save();
-            broadcastGroups();
+            await broadcastGroups();
+            reply({ success: true, roomId: gId, name: name });
         } catch (err) {
             console.error('Grup oluşturulamadı:', err);
+            reply({ success: false, message: 'Grup kurulamadı, tekrar dene.' });
         }
     });
 
     socket.on('delete_group', async (roomId) => {
-        if (groupSettings.admins.includes(socket.username)) {
-            try {
-                await Group.deleteOne({ roomId: roomId });
-                await Message.deleteMany({ roomId: roomId }); 
-                broadcastGroups();
-                io.to(roomId).emit('group_deleted', 'global'); 
-            } catch (err) {
-                console.error('Grup silinemedi:', err);
-            }
+        if (!socket.username || typeof roomId !== 'string') return;
+        try {
+            const g = await Group.findOne({ roomId: roomId });
+            if (!g) return;
+            // grubu kuran kişi veya yönetici silebilir
+            if (!(groupSettings.admins.includes(socket.username) || (g.owner && g.owner === socket.username))) return;
+            await Group.deleteOne({ roomId: roomId });
+            await Message.deleteMany({ roomId: roomId });
+            await broadcastGroups();
+            io.to(roomId).emit('group_deleted', 'global');
+        } catch (err) {
+            console.error('Grup silinemedi:', err);
         }
     });
 
