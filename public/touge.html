@@ -293,7 +293,6 @@ function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 let owned = {};
 (function(){ const raw = lsGet(cardsKey, {}); Object.keys(raw).forEach(id => { if (CARD_BY_ID[id] && raw[id] > 0) owned[id] = raw[id]; }); })();
-let MODS = lsGet('project_tr_mods_v1_' + user, {});
 let prog = lsGet(progKey, { cleared:0, best:{}, car:'' });
 if (typeof prog.cleared !== 'number') prog = { cleared:0, best:{}, car:'' };
 if (typeof prog.ev !== 'number') prog.ev = 0;
@@ -309,7 +308,6 @@ try {
       sockReady = false;
       sock.emit('set-username', { username: user }, r => {
         sockReady = !!(r && r.success);
-        if (r && r.mods) { MODS = r.mods; lsSet('project_tr_mods_v1_' + user, MODS); }
         if (sockReady && typeof r.tougeCleared === 'number') {   // sunucudaki ilerleme esas alınır
           prog.cleared = r.tougeCleared;
           if (typeof r.eventCleared === 'number') prog.ev = r.eventCleared;
@@ -436,19 +434,13 @@ let snow = [], sparks = [], smoke = [];
 const dbg = { bot:false, get P(){return P;}, get R(){return Rv;}, get state(){return state;}, get T(){return T;} };
 window.__tg = dbg;
 
-function modStats(d, id) {            // 🔧 Modifiye: sadece oyuncunun arabasına
-  const m = (MODS && MODS[id]) || {}, e = m.engine|0, tr = m.tires|0, tb = m.turbo|0;
-  if (!e && !tr && !tb) return d;
-  return Object.assign({}, d, { top: d.top*(1+.03*e), kmh: Math.round(d.kmh*(1+.03*e)), hp: d.hp ? Math.round(d.hp*(1+.06*e)) : d.hp,
-    grip: d.grip*(1+.04*tr), accelT: Math.max(2.8, d.accelT*(1-.06*tb)) });
-}
-function carStats(card, isPlayer) { const d = deriveStats(card); return isPlayer ? modStats(d, card.id) : d; }
+function carStats(card) { return deriveStats(card); }
 
 function newRace(si, card) {
   stageIdx = si;
   const st = STAGES[si];
   T = buildTrack(st); T.event = !!st.event;
-  const my = carStats(card, true), rc = CARD_BY_ID[st.rival], rs = carStats(rc);
+  const my = carStats(card), rc = CARD_BY_ID[st.rival], rs = carStats(rc);
   P = { card, z: PLAYER_Z, x: -0.35, speed: 0, max: REF*my.top, grip: my.grip, accelT: my.accelT, kmh: my.kmh,
         steer: 0, drift:false, charge:0, boost:0, angle:0, brakeOn:false, hit:0, finishedAt:-1 };
   Rv = { card: rc, z: PLAYER_Z, x: 0.45, speed: 0, max: REF*rs.top*(typeof st.pace === 'number' ? st.pace : 0.9), accelT: Math.max(3.8, rs.accelT*0.95), skill: st.skill, boss: !!st.boss, turbo: 0, turboCd: 8,
@@ -1160,8 +1152,8 @@ function ownedList() {
   const l = CARDS.filter(c => owned[c.id]).sort((a,b) => ord(b) - ord(a));
   return l.length ? l : [STARTER];
 }
-function statBars(card, isMe) {
-  const d = isMe ? carStats(card, true) : deriveStats(card);
+function statBars(card) {
+  const d = deriveStats(card);
   const hizP = Math.round(clampV((d.kmh - 120) / 150, 0, 1) * 100);
   const hzlP = Math.round(clampV((8 - d.accelT) / 4.2, 0, 1) * 100);
   const gripP = Math.round(clampV((d.grip - .75) / .45, 0, 1) * 100);
@@ -1200,7 +1192,7 @@ function renderMenu() {
   });
   $('carNote').textContent = list[0].starter ? 'Garajında kart yok, Başlangıç Arabası ile yarışırsın. Sandık açıp kart toplarsan daha hızlı ve tutuş iyi arabalar kullanabilirsin!' : (user ? user + ' garajından ' + list.length + ' farklı kart yarışa hazır.' : '');
   const me = selCard(), rv = CARD_BY_ID[STAGES[stageIdx].rival];
-  $('vsMe').innerHTML = ''; $('vsMe').appendChild(thumb(me)); $('vsMe').insertAdjacentHTML('beforeend', '<b>Sen</b>' + statBars(me, true));
+  $('vsMe').innerHTML = ''; $('vsMe').appendChild(thumb(me)); $('vsMe').insertAdjacentHTML('beforeend', '<b>Sen</b>' + statBars(me));
   $('vsRv').innerHTML = ''; $('vsRv').appendChild(thumb(rv)); $('vsRv').insertAdjacentHTML('beforeend', '<b>' + STAGES[stageIdx].driver + '</b>' + statBars(rv));
 }
 function toMenu() {
