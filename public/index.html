@@ -79,19 +79,7 @@
         .mention-item:hover { background: #3b4043; }
         .action-btn { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.4); color: #fff; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
         
-
-        .mk-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
-        .mk-card { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.2); border-radius:12px; padding:8px; text-align:center; font-size:13px; }
-        .mk-sw { height:56px; border-radius:8px; border:1px solid rgba(255,255,255,0.3); margin-bottom:6px; }
-        .mk-badge { display:inline-block; background:#ff4757; color:#fff; font-size:9px; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:bold; }
-        .mk-btn { margin-top:6px; width:100%; padding:7px; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; background:#4facfe; color:#fff; }
-        .mk-btn.on { background:#2ecc71; } .mk-btn.dim { background:#555; cursor:default; }
-        .mod-car { display:flex; gap:10px; align-items:center; padding:8px; border:1px solid rgba(255,255,255,0.2); border-radius:10px; margin-top:8px; background:rgba(255,255,255,0.06); cursor:pointer; }
-        .mod-car img { width:64px; height:44px; object-fit:cover; border-radius:6px; }
-        .mod-part { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.1); font-size:13px; }
-        .pip { display:inline-block; width:12px; height:12px; border-radius:3px; background:#444; margin-right:3px; } .pip.f { background:#ffc107; }
-        .gc-input { width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.3); background:rgba(0,0,0,0.4); color:#fff; font-size:16px; box-sizing:border-box; margin-top:10px; }
-        #groupInfoOverlay, #pinnedMessagesOverlay, #battleOverlay, #garageOverlay, #groupCreateOverlay, #marketOverlay, #modOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        #groupInfoOverlay, #pinnedMessagesOverlay, #battleOverlay, #garageOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
         .group-info-modal { background: rgba(25, 30, 40, 0.95); width: 90%; max-width: 380px; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); max-height: 85vh; overflow-y: auto; position: relative; }
         .close-btn { position: absolute; top: 15px; right: 15px; background: none; border: none; color: #aaa; font-size: 24px; cursor: pointer; }
         .participant-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
@@ -213,12 +201,6 @@
             <div class="nav-item" onclick="openGarageModal()" style="background: rgba(255, 193, 7, 0.2); border-color: #ffc107;">
                 <span>🚗 Garaj & Kutu Aç</span>
             </div>
-            <div class="nav-item" onclick="openModModal()" style="background: rgba(255, 90, 90, 0.2); border-color: #ff5a5a;">
-                <span>🔧 Modifiye Garajı</span>
-            </div>
-            <div class="nav-item" onclick="openMarketModal()" style="background: rgba(180, 120, 255, 0.2); border-color: #b478ff;">
-                <span>🖼️ Arka Plan Marketi</span>
-            </div>
                         <div class="nav-item" onclick="location.href='/gunluk.html'" style="background: rgba(60, 220, 140, 0.18); border-color: #3cdc8c;">
                 <span>🎁 Günlük Ödül</span>
             </div>
@@ -299,38 +281,6 @@
         </div>
 
         <!-- 🚗 GARAJ VE KUTU AÇMA MODALI -->
-
-        <div id="groupCreateOverlay" class="hidden">
-            <div class="group-info-modal">
-                <button class="close-btn" onclick="closeGroupCreate()">×</button>
-                <h3 style="margin:0">👥 Yeni Grup Kur</h3>
-                <input id="gcInput" class="gc-input" maxlength="30" placeholder="Grup adı (2-30 harf)" onkeydown="if(event.key==='Enter')submitGroupCreate()">
-                <div id="gcErr" style="color:#ff6b6b;font-size:13px;margin-top:8px;min-height:16px"></div>
-                <div style="display:flex;gap:8px;margin-top:10px">
-                    <button class="aero-btn" id="gcOk" style="flex:1" onclick="submitGroupCreate()">Kur</button>
-                    <button class="aero-btn" style="flex:1;background:#555" onclick="closeGroupCreate()">İptal</button>
-                </div>
-            </div>
-        </div>
-        <div id="marketOverlay" class="hidden">
-            <div class="group-info-modal" style="max-width:460px">
-                <button class="close-btn" onclick="closeMarket()">×</button>
-                <h3 style="margin:0">🖼️ Arka Plan Marketi</h3>
-                <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="mkPoints">0</b> · Satın al, seç, sohbet arka planın olsun.</div>
-                <div id="mkMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
-                <div id="mkGrid" class="mk-grid"></div>
-                <button class="mk-btn dim" style="background:#444;cursor:pointer" onclick="mkEquip('')">Arka planı kaldır</button>
-            </div>
-        </div>
-        <div id="modOverlay" class="hidden">
-            <div class="group-info-modal" style="max-width:460px">
-                <button class="close-btn" onclick="closeMod()">×</button>
-                <h3 style="margin:0">🔧 Modifiye Garajı</h3>
-                <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="modPoints">0</b> · Kalıcı, sadece Touge oyunlarında senin arabana işler.</div>
-                <div id="modMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
-                <div id="modBody"></div>
-            </div>
-        </div>
         <div id="garageOverlay" class="hidden">
             <div class="group-info-modal garage-modal">
                 <button class="close-btn" onclick="closeGarageModal()">×</button>
@@ -592,7 +542,7 @@
                 
                 let html = `<span>👥 ${escapeHtml(g.name)}</span>`;
                 
-                if(amIAdmin || g.owner === myUsername) {
+                if(amIAdmin) {
                     html += `<button onclick="deleteGroup('${g.roomId}')" style="background:none; border:none; color:#ff4757; font-weight:bold; cursor:pointer; font-size:16px;" title="Grubu Tamamen Sil">X</button>`;
                 }
                 
@@ -602,26 +552,10 @@
         }
 
         function createNewGroup() {
-            document.getElementById('gcInput').value = '';
-            document.getElementById('gcErr').textContent = '';
-            document.getElementById('gcOk').disabled = false;
-            document.getElementById('groupCreateOverlay').classList.remove('hidden');
-            setTimeout(() => document.getElementById('gcInput').focus(), 50);
-        }
-        function closeGroupCreate() { document.getElementById('groupCreateOverlay').classList.add('hidden'); }
-        function submitGroupCreate() {
-            const name = document.getElementById('gcInput').value.trim();
-            const err = document.getElementById('gcErr'), ok = document.getElementById('gcOk');
-            if (name.length < 2) { err.textContent = 'Grup adı en az 2 harf olmalı.'; return; }
-            if (!myUsername) { err.textContent = 'Önce giriş yapmalısın.'; return; }
-            ok.disabled = true; err.textContent = 'Kuruluyor...';
-            let done = false;
-            const t = setTimeout(() => { if (!done) { ok.disabled = false; err.textContent = 'Sunucudan cevap gelmedi, tekrar dene.'; } }, 8000);
-            socket.emit('create_group', name, (r) => {
-                done = true; clearTimeout(t); ok.disabled = false;
-                if (r && r.success) { closeGroupCreate(); switchRoom(r.roomId, '👥 ' + r.name); }
-                else err.textContent = (r && r.message) || 'Grup kurulamadı.';
-            });
+            const gName = prompt("Yeni Grup Adını Gir Kanka:");
+            if(gName && gName.trim() !== "") {
+                socket.emit('create_group', gName);
+            }
         }
 
         function deleteGroup(roomId) {
@@ -814,133 +748,6 @@
                 box.appendChild(p);
             }
             setTimeout(() => { box.innerHTML = ''; }, 1400);
-        }
-
-
-        // ===== 🖼️ ARKA PLAN MARKETİ =====
-        let mkItems = [];
-        function applyBgNow(b) {
-            try { localStorage.setItem('project_tr_bg', JSON.stringify(b || {})); } catch (e) {}
-            let st = document.getElementById('bgStyle');
-            if (!st) { st = document.createElement('style'); st.id = 'bgStyle'; document.head.appendChild(st); }
-            let bg = '';
-            if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
-            else if (b && /^#[0-9a-fA-F]{3,8}$/.test(b.css || '')) bg = b.css;
-            else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
-            st.textContent = bg ? 'body{background:' + bg + ' !important;}' : '';
-        }
-        function openMarketModal() {
-            document.getElementById('mkPoints').textContent = myPoints;
-            document.getElementById('mkMsg').textContent = 'Yükleniyor...';
-            document.getElementById('marketOverlay').classList.remove('hidden');
-            mkLoad();
-        }
-        function closeMarket() { document.getElementById('marketOverlay').classList.add('hidden'); }
-        function mkLoad() {
-            socket.emit('shop_list', { scope: 'market' }, (r) => {
-                const msg = document.getElementById('mkMsg');
-                if (!r || !r.success) { msg.textContent = (r && r.message) || 'Market açılamadı.'; return; }
-                msg.textContent = '';
-                mkItems = r.items || [];
-                if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); document.getElementById('mkPoints').textContent = myPoints; }
-                window.mkEquipped = r.equipped || '';
-                mkRender(r);
-            });
-        }
-        function mkRender(r) {
-            const g = document.getElementById('mkGrid'); g.innerHTML = '';
-            const owned = (r && r.owned) || [];
-            mkItems.forEach(it => {
-                const isOwned = it.owned || owned.includes(it.id);
-                const isOn = (window.mkEquipped === it.id);
-                const d = document.createElement('div'); d.className = 'mk-card';
-                const sw = document.createElement('div'); sw.className = 'mk-sw';
-                sw.style.background = it.css ? it.css : 'url("' + it.file + '") center/cover';
-                d.appendChild(sw);
-                const nm = document.createElement('div'); nm.innerHTML = escapeHtml(it.name) + (it.event ? '<span class="mk-badge">ETKİNLİK</span>' : '');
-                d.appendChild(nm);
-                const b = document.createElement('button'); b.className = 'mk-btn';
-                if (isOn) { b.textContent = '✔ Seçili'; b.classList.add('on'); b.onclick = () => mkEquip(''); }
-                else if (isOwned) { b.textContent = 'Seç'; b.onclick = () => mkEquip(it.id); }
-                else { b.textContent = 'Satın al (' + it.price + ' P)'; b.onclick = () => mkBuy(it.id); }
-                d.appendChild(b); g.appendChild(d);
-            });
-        }
-        function mkBuy(id) {
-            socket.emit('shop_buy', id, (r) => {
-                const msg = document.getElementById('mkMsg');
-                if (r && r.success) { if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); document.getElementById('mkPoints').textContent = myPoints; } msg.textContent = 'Satın alındı ✅'; mkEquip(id); }
-                else msg.textContent = (r && r.message) || 'Satın alınamadı.';
-            });
-        }
-        function mkEquip(id) {
-            socket.emit('shop_equip', id, (r) => {
-                const msg = document.getElementById('mkMsg');
-                if (r && r.success) { applyBgNow(r.css ? { css: r.css } : (r.file ? { file: r.file } : {})); mkLoad(); }
-                else msg.textContent = (r && r.message) || 'Seçilemedi.';
-            });
-        }
-
-        // ===== 🔧 MODİFİYE GARAJI =====
-        const MOD_UI = {
-            engine: { name: '🏎️ Motor',  fx: ['+%3 tepe hız', '+%6 tepe hız', '+%9 tepe hız'] },
-            tires:  { name: '🛞 Lastik', fx: ['+%4 yol tutuş', '+%8 yol tutuş', '+%12 yol tutuş'] },
-            turbo:  { name: '💨 Turbo',  fx: ['%6 hızlı çıkış', '%12 hızlı çıkış', '%18 hızlı çıkış'] }
-        };
-        let modState = { mods: {}, parts: null }, modSel = null;
-        function openModModal() {
-            document.getElementById('modPoints').textContent = myPoints;
-            document.getElementById('modMsg').textContent = 'Yükleniyor...';
-            document.getElementById('modOverlay').classList.remove('hidden');
-            socket.emit('mods_get', (r) => {
-                if (!r || !r.success) { document.getElementById('modMsg').textContent = (r && r.message) || 'Açılamadı.'; return; }
-                document.getElementById('modMsg').textContent = '';
-                modState = { mods: r.mods || {}, parts: r.parts };
-                if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); }
-                try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(modState.mods)); } catch (e) {}
-                modRender();
-            });
-        }
-        function closeMod() { document.getElementById('modOverlay').classList.add('hidden'); }
-        function modRender() {
-            document.getElementById('modPoints').textContent = myPoints;
-            const body = document.getElementById('modBody'); body.innerHTML = '';
-            const have = loadCards(); const ids = CARDS.filter(c => have[c.id]).map(c => c.id);
-            if (!ids.length) { body.innerHTML = '<div style="margin-top:12px;font-size:13px">Henüz arabanın yok kanka. Garajdan sandık aç! 🎁</div>'; return; }
-            if (!modSel || !ids.includes(modSel)) modSel = null;
-            ids.forEach(id => {
-                const c = CARD_BY_ID[id]; const m = modState.mods[id] || {};
-                const tot = (m.engine || 0) + (m.tires || 0) + (m.turbo || 0);
-                const row = document.createElement('div'); row.className = 'mod-car';
-                row.innerHTML = '<img src="/cars/' + id + '.webp" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/9</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
-                row.onclick = () => { modSel = (modSel === id ? null : id); modRender(); };
-                body.appendChild(row);
-                if (modSel === id) {
-                    const box = document.createElement('div'); box.style.padding = '4px 6px';
-                    Object.keys(MOD_UI).forEach(p => {
-                        const lv = m[p] || 0, cost = modState.parts && modState.parts[p] ? modState.parts[p].cost : [];
-                        let pips = ''; for (let i = 0; i < 3; i++) pips += '<span class="pip' + (i < lv ? ' f' : '') + '"></span>';
-                        const nxt = lv < 3 ? cost[lv] : null;
-                        const line = document.createElement('div'); line.className = 'mod-part';
-                        line.innerHTML = '<div><div>' + MOD_UI[p].name + ' ' + pips + '</div><div style="font-size:11px;opacity:.7">' + (lv ? MOD_UI[p].fx[lv - 1] : 'Stok') + '</div></div>';
-                        const b = document.createElement('button'); b.className = 'mk-btn'; b.style.width = 'auto'; b.style.padding = '7px 12px';
-                        if (nxt === null) { b.textContent = 'MAX'; b.classList.add('dim'); }
-                        else { b.textContent = 'Yükselt (' + nxt + ' P)'; b.onclick = (e) => { e.stopPropagation(); modBuy(id, p); }; }
-                        line.appendChild(b); box.appendChild(line);
-                    });
-                    body.appendChild(box);
-                }
-            });
-        }
-        function modBuy(car, part) {
-            socket.emit('mod_buy', { car: car, part: part }, (r) => {
-                const msg = document.getElementById('modMsg');
-                if (r && r.success) {
-                    myPoints = r.points; setPointsUi(); modState.mods = r.mods || modState.mods;
-                    try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(modState.mods)); } catch (e) {}
-                    msg.textContent = 'Parça takıldı ✅'; modRender();
-                } else msg.textContent = (r && r.message) || 'Olmadı.';
-            });
         }
 
         function setPointsUi() {
@@ -1148,7 +955,6 @@
                             myUsername = savedUser; 
                             myPoints = response.points; 
                             myInventory = response.inventory;
-                            try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
                             document.getElementById('myPointsBadge').textContent = myPoints;
                             document.getElementById('currentUserDisplay').textContent = myUsername;
                             document.getElementById('chatContainer').classList.remove('hidden'); 
@@ -1172,7 +978,6 @@
                     myUsername = enteredName; 
                     myPoints = response.points; 
                     myInventory = response.inventory;
-                            try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
                     localStorage.setItem('project_tr_username', myUsername); 
                     localStorage.setItem('project_tr_nick_date', Date.now().toString());
                     document.getElementById('myPointsBadge').textContent = myPoints;
@@ -1597,8 +1402,7 @@
             var b = JSON.parse(localStorage.getItem('project_tr_bg') || 'null'), bg = '';
             if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
             else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
-            if (b && /^#[0-9a-fA-F]{3,8}$/.test(b.css || '')) bg = b.css;
-            if (bg) { var st = document.createElement('style'); st.id = 'bgStyle'; st.textContent = 'body{background:' + bg + ' !important;}'; document.head.appendChild(st); }
+            if (bg) { var st = document.createElement('style'); st.textContent = 'body{background:' + bg + ' !important;}'; document.head.appendChild(st); }
         } catch (e) {}
         var n = 0, t0 = 0, k = document.getElementById('gizliKapi');
         if (k) k.addEventListener('click', function () {
