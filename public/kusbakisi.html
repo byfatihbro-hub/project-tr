@@ -125,12 +125,9 @@ const CAR_BY_ID = { starter: STARTER }; CARS.forEach(c => CAR_BY_ID[c.id] = c);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const wrap = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
 const PX = 4;                       // 1 km/h = 4 piksel/sn
-let MODS = {};
-function carPhys(c, isPlayer) {
-  let accelT = clamp((9.0 - 0.0205 * (c.hp / (c.kg/1000))) * (c.ev ? .85 : 1), 3.8, 8) * 0.8, max = c.kmh * PX, grip = c.grip;
-  const m = isPlayer ? (MODS[c.id] || {}) : {};            // 🔧 Modifiye: sadece oyuncuya
-  max *= 1 + .03*(m.engine|0); grip *= 1 + .04*(m.tires|0); accelT = Math.max(2.4, accelT * (1 - .06*(m.turbo|0)));
-  return { max, accelT, grip };
+function carPhys(c) {
+  const accelT = clamp((9.0 - 0.0205 * (c.hp / (c.kg/1000))) * (c.ev ? .85 : 1), 3.8, 8) * 0.8;
+  return { max: c.kmh * PX, accelT, grip: c.grip };
 }
 
 /* ======================================================
@@ -163,12 +160,10 @@ const ROAD_HW = 100, STEP = 24;
    KAYIT
    ====================================================== */
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } };
-
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 let user = ''; try { user = localStorage.getItem('project_tr_username') || ''; } catch(e) {}
 const progKey = 'project_tr_kus_v1_' + user;
 let prog = Object.assign({ cleared:0, best:{} }, lsGet(progKey, {}));
-try { MODS = lsGet('project_tr_mods_v1_' + user, {}) || {}; } catch(e) {}
 const owned = {}; (function(){ const raw = lsGet('project_tr_cards_v1_' + user, {}); Object.keys(raw).forEach(id => { if (CAR_BY_ID[id] && raw[id] > 0) owned[id] = raw[id]; }); })();
 
 /* ======================================================
@@ -182,7 +177,6 @@ try {
       sockReady = false;
       sock.emit('set-username', { username: user }, r => {
         sockReady = !!(r && r.success);
-        if (r && r.mods) { MODS = r.mods; try { localStorage.setItem('project_tr_mods_v1_' + user, JSON.stringify(MODS)); } catch(e) {} }
         if (sockReady && typeof r.kusCleared === 'number') { prog.cleared = r.kusCleared; lsSet(progKey, prog); if (state === 'menu') { selStage = Math.min(selStage, prog.cleared, STAGES.length - 1); renderMenu(); } }
       });
     });
@@ -279,7 +273,7 @@ function buildTrack(st) {
 let TR, me, rv, state = 'menu', raceT = 0, countT = 0, stIdx = 0, camA = 0, camX = 0, camY = 0, zoom = .8, skids = [], sparks = [], snow = [];
 const keys = {}, touch = { L:false, R:false, B:false, D:false };
 function mkCar(card, idx, lat, isAI) {
-  const ph = carPhys(card, !isAI), p = TR.P[idx], nx = Math.cos(p.h + Math.PI/2), ny = Math.sin(p.h + Math.PI/2);
+  const ph = carPhys(card), p = TR.P[idx], nx = Math.cos(p.h + Math.PI/2), ny = Math.sin(p.h + Math.PI/2);
   return { card, ph, x: p.x + nx*lat, y: p.y + ny*lat, a: p.h, vx: 0, vy: 0, idx, fwd: 0, steer: 0, drift: false, charge: 0, boost: 0, ai: isAI, wall: 0, lastIdx: idx, finished: -1, slip: 0 };
 }
 function nearest(c) {
@@ -687,7 +681,7 @@ function renderMenu() {
   $('carRow').innerHTML = '';
   const list = [STARTER].concat(CARS.filter(c => owned[c.id]));
   list.forEach(c => { const d = document.createElement('div'); d.className = 'chip' + (c.id === selCar ? ' sel' : ''); d.innerHTML = thumb(c) + '<b>' + c.name + '</b><small>' + c.hp + ' HP • ' + c.kmh + ' km/h</small>'; d.onclick = () => { selCar = c.id; renderMenu(); }; $('carRow').appendChild(d); });
-  const c = CAR_BY_ID[selCar]; $('statLine').textContent = c.name + ': ' + c.hp + ' HP • ' + c.kg + ' kg • ' + c.kmh + ' km/h • yol tutuş ' + c.grip.toFixed(2) + (function(){ const m = MODS[c.id]; return m && ((m.engine|0)+(m.tires|0)+(m.turbo|0)) ? ' • 🔧 Mod: Motor ' + (m.engine|0) + ' Lastik ' + (m.tires|0) + ' Turbo ' + (m.turbo|0) : ''; })();
+  const c = CAR_BY_ID[selCar]; $('statLine').textContent = c.name + ': ' + c.hp + ' HP • ' + c.kg + ' kg • ' + c.kmh + ' km/h • yol tutuş ' + c.grip.toFixed(2);
 }
 $('startBtn').onclick = () => { resultDone = false; startRace(selStage, selCar); };
 $('resAgain').onclick = () => { resultDone = false; startRace(stIdx, selCar); };
