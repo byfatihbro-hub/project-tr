@@ -231,11 +231,54 @@ const CARDS = [
   { id:'mercedes_amg_gt63', name:'Mercedes-AMG GT 63', rarity:'mythic', body:'#c9ccd4', acc:'#222' },
   { id:'mazda_rx7_fd', name:'Mazda RX-7 FD', rarity:'mythic', body:'#f2d020', acc:'#222' },
   { id:'tofas_murat_131', name:'Tofaş Murat 131', rarity:'normal', body:'#7c8a9c', acc:'#333' },
-  { id:'toyota_gr_yaris', name:'Toyota GR Yaris', rarity:'mythic', body:'#f2f2f2', acc:'#d9232b' }
+  { id:'toyota_gr_yaris', name:'Toyota GR Yaris', rarity:'mythic', body:'#f2f2f2', acc:'#d9232b' },
+  { id:'toyota_corolla_2014', name:'Toyota Corolla (2014)', rarity:'normal', body:'#f2f2f2', acc:'#333' },
+  { id:'aston_martin_dbs770', name:'Aston Martin DBS 770 Ultimate', rarity:'limited', body:'#1f5a3c', acc:'#ddd' },
+  { id:'audi_a3_sportback', name:'Audi A3 Sportback', rarity:'normal', body:'#e8ecf2', acc:'#333' },
+  { id:'audi_rs3', name:'Audi RS3 Sportback', rarity:'limited', body:'#7ed321', acc:'#222' },
+  { id:'audi_r8_v10', name:'Audi R8 V10 Performance', rarity:'limited', body:'#f2c230', acc:'#222' },
+  { id:'byd_seal', name:'BYD Seal', rarity:'limited', body:'#9ec3e8', acc:'#222' },
+  { id:'renault_9_broadway', name:'Renault 9 Broadway', rarity:'normal', body:'#c9c4b8', acc:'#333' },
+  { id:'bugatti_chiron_ss', name:'Bugatti Chiron Super Sport 300+', rarity:'limited', body:'#2b2b30', acc:'#ff7a1a' },
+  { id:'citroen_c3_2005', name:'Citroën C3 (2005)', rarity:'normal', body:'#a8c0e0', acc:'#333' },
+  { id:'corvette_c6_z06', name:'Corvette C6 Z06', rarity:'limited', body:'#d02a2a', acc:'#222' },
+  { id:'dodge_viper_gts', name:'Dodge Viper GTS', rarity:'limited', body:'#1f4fc0', acc:'#eee' },
+  { id:'mondial_drift_l', name:'Mondial 125 Drift L', rarity:'normal', body:'#d02a2a', acc:'#222' },
+  { id:'fiat_egea_sedan', name:'Fiat Egea Sedan', rarity:'normal', body:'#d0d4d8', acc:'#333' },
+  { id:'fiat_linea', name:'Fiat Linea', rarity:'normal', body:'#b9bcc2', acc:'#333' },
+  { id:'ford_f150', name:'Ford F-150', rarity:'ultra_rare', body:'#3a3f4a', acc:'#ccc', tall:true },
+  { id:'ford_transit', name:'Ford Transit', rarity:'normal', body:'#f2f2f2', acc:'#444', tall:true },
+  { id:'vw_golf_75', name:'Volkswagen Golf 7.5', rarity:'normal', body:'#f2f2f2', acc:'#333' },
+  { id:'gma_t50', name:'GMA T.50 (Gordon Murray)', rarity:'limited', body:'#6b7280', acc:'#222' },
+  { id:'holden_commodore_ss', name:'Holden Commodore SS-V Redline', rarity:'limited', body:'#c0502a', acc:'#222' },
+  { id:'honda_nbox', name:'Honda N-Box', rarity:'normal', body:'#efe4c8', acc:'#333', tall:true },
+  { id:'honda_nsx_na1', name:'Honda NSX (NA1)', rarity:'limited', body:'#d4202a', acc:'#222' },
+  { id:'tofas_kartal_slx', name:'Tofaş Kartal SLX', rarity:'normal', body:'#f2f2f2', acc:'#444' },
+  { id:'koenigsegg_jesko', name:'Koenigsegg Jesko', rarity:'limited', body:'#f2f2f2', acc:'#222' },
+  { id:'lamborghini_gallardo', name:'Lamborghini Gallardo', rarity:'ultra_rare', body:'#f2c030', acc:'#222' },
+  { id:'lamborghini_huracan', name:'Lamborghini Huracán', rarity:'limited', body:'#6ed33c', acc:'#222' },
+  { id:'lamborghini_urus', name:'Lamborghini Urus', rarity:'limited', body:'#cde02a', acc:'#222', tall:true },
+  { id:'nissan_silvia_s15', name:'Nissan Silvia S15', rarity:'limited', body:'#f2f2f2', acc:'#222' },
+  { id:'onuk_sazan_lm', name:'Onuk Sazan LM', rarity:'limited', body:'#9ca3af', acc:'#ff6a1a' },
+  { id:'opel_corsa_d', name:'Opel Corsa D', rarity:'normal', body:'#c9ccd2', acc:'#333' },
+  { id:'peugeot_partner_tepee', name:'Peugeot Partner Tepee', rarity:'normal', body:'#b9bec6', acc:'#333', tall:true },
+  { id:'peugeot_203', name:'Peugeot 203', rarity:'normal', body:'#1a2a44', acc:'#ddd' },
+  { id:'renault_boreal', name:'Renault Boreal', rarity:'ultra_rare', body:'#3a86b8', acc:'#222', tall:true },
+  { id:'renault_5_duz', name:'Renault 5', rarity:'normal', body:'#e0c9a0', acc:'#333' },
+  { id:'renault_duster', name:'Renault Duster', rarity:'rare', body:'#b7ab8e', acc:'#333', tall:true },
+  { id:'suzuki_swift', name:'Suzuki Swift', rarity:'normal', body:'#2f7be0', acc:'#222' },
+  { id:'tesla_roadster', name:'Tesla Roadster', rarity:'limited', body:'#d02a2a', acc:'#222' },
+  { id:'togg_t10x', name:'Togg T10X', rarity:'limited', body:'#2b2f38', acc:'#ccc', tall:true },
+  { id:'toyota_yaris', name:'Toyota Yaris', rarity:'normal', body:'#e8ecf0', acc:'#333' },
+  { id:'vw_touareg_w12', name:'Volkswagen Touareg W12', rarity:'limited', body:'#1f2644', acc:'#ccc', tall:true },
+  { id:'volvo_850_t5r', name:'Volvo 850 T-5R', rarity:'ultra_rare', body:'#1c2540', acc:'#ccc' },
+  { id:'volvo_xc40', name:'Volvo XC40', rarity:'ultra_rare', body:'#3a78b0', acc:'#ddd', tall:true },
+  { id:'volvo_xc90', name:'Volvo XC90', rarity:'ultra_rare', body:'#4a4f5a', acc:'#ccc', tall:true },
+  { id:'nissan_s30z_devil', name:'Nissan S30Z Devil Z', rarity:'limited', body:'#1c3a8a', acc:'#ddd' }
 ];
 const CARD_BY_ID = {}; CARDS.forEach(c => CARD_BY_ID[c.id] = c);
 const STARTER = { id:'starter', name:'Başlangıç Arabası', rarity:'normal', body:'#d8dde8', acc:'#2a5bd7', starter:true };
-const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris"};
+const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris", "toyota_corolla_2014": "2014Corolla", "aston_martin_dbs770": "AstonMartinDBS770", "audi_a3_sportback": "AudiA3 (2)", "audi_rs3": "AudiA3", "audi_r8_v10": "AudiR8 (1)", "byd_seal": "BYDSeal", "renault_9_broadway": "Broadway", "bugatti_chiron_ss": "BugattiChiron", "citroen_c3_2005": "CitroenC3", "corvette_c6_z06": "CorvetteC6", "dodge_viper_gts": "DodgeViperGTS", "mondial_drift_l": "DriftL", "fiat_egea_sedan": "EgeaSedan", "fiat_linea": "FiatLinea", "ford_f150": "FordF-150 (2)", "ford_transit": "FordTransit", "vw_golf_75": "Golf7.5", "gma_t50": "GordonMurray (1)", "holden_commodore_ss": "HoldenCommodore", "honda_nbox": "HondaNBox", "honda_nsx_na1": "HondaNSX", "tofas_kartal_slx": "KartalSLX", "koenigsegg_jesko": "KoenigseggJesko", "lamborghini_gallardo": "LamborghiniGallardo", "lamborghini_huracan": "LamborghiniHuracan", "lamborghini_urus": "LamborghiniUrus (1)", "nissan_silvia_s15": "NissanSilviaS15", "onuk_sazan_lm": "OnukSazan", "opel_corsa_d": "OpelCorsaD (1)", "peugeot_partner_tepee": "PejoPartner", "peugeot_203": "Peugeot203", "renault_boreal": "Renault boreal", "renault_5_duz": "Renault5Düz", "renault_duster": "RenaultDuster", "suzuki_swift": "Suzukiswift (1)", "tesla_roadster": "TeslaRoadster", "togg_t10x": "Toggt10x (1)", "toyota_yaris": "ToyotaYarisNormal", "vw_touareg_w12": "VolkswagenTouaregw12", "volvo_850_t5r": "Volvo850", "volvo_xc40": "VolvoXC40", "volvo_xc90": "VolvoXC90", "nissan_s30z_devil": "WanganS30Z"};
 const cardImg = id => '/cars/' + encodeURIComponent(CAR_FILES[id] || id) + '.webp';
 const clampV = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -303,6 +346,50 @@ const SPECS = {
   mazda_rx7_fd          : { hp:280, kg:1280, kmh:250, drive:'RWD', grip:1.12 },
   tofas_murat_131       : { hp:85, kg:950, kmh:160, drive:'RWD', grip:.92 },
   toyota_gr_yaris       : { hp:280, kg:1280, kmh:230, drive:'AWD', grip:1.16 },
+  // 🆕 Yeni kartlar (2. parti)
+  toyota_corolla_2014   : { hp:132, kg:1250, kmh:195, drive:'FWD', grip:.88 },
+  aston_martin_dbs770   : { hp:770, kg:1800, kmh:340, drive:'RWD', grip:1.1 },
+  audi_a3_sportback     : { hp:150, kg:1300, kmh:222, drive:'FWD', grip:.98 },
+  audi_rs3              : { hp:400, kg:1600, kmh:280, drive:'AWD', grip:1.14 },
+  audi_r8_v10           : { hp:620, kg:1670, kmh:331, drive:'AWD', grip:1.14 },
+  byd_seal              : { hp:530, kg:2185, kmh:180, drive:'AWD', grip:.98, ev:true },
+  renault_9_broadway    : { hp:72, kg:900, kmh:155, drive:'FWD', grip:.9 },
+  bugatti_chiron_ss     : { hp:1600, kg:1995, kmh:490, drive:'AWD', grip:1.16 },
+  citroen_c3_2005       : { hp:70, kg:1000, kmh:165, drive:'FWD', grip:.9 },
+  corvette_c6_z06       : { hp:505, kg:1420, kmh:320, drive:'RWD', grip:1.1 },
+  dodge_viper_gts       : { hp:450, kg:1490, kmh:300, drive:'RWD', grip:1.04 },
+  mondial_drift_l       : { hp:11, kg:220, kmh:105, drive:'RWD', grip:1.05 },
+  fiat_egea_sedan       : { hp:130, kg:1250, kmh:205, drive:'FWD', grip:.92 },
+  fiat_linea            : { hp:95, kg:1200, kmh:175, drive:'FWD', grip:.9 },
+  ford_f150             : { hp:400, kg:2200, kmh:180, drive:'AWD', grip:.82 },
+  ford_transit          : { hp:125, kg:2100, kmh:160, drive:'RWD', grip:.76 },
+  vw_golf_75            : { hp:115, kg:1300, kmh:200, drive:'FWD', grip:.96 },
+  gma_t50               : { hp:663, kg:986, kmh:321, drive:'RWD', grip:1.18 },
+  holden_commodore_ss   : { hp:413, kg:1800, kmh:270, drive:'RWD', grip:1 },
+  honda_nbox            : { hp:58, kg:900, kmh:130, drive:'FWD', grip:.82 },
+  honda_nsx_na1         : { hp:270, kg:1350, kmh:270, drive:'RWD', grip:1.12 },
+  tofas_kartal_slx      : { hp:80, kg:1000, kmh:165, drive:'RWD', grip:.9 },
+  koenigsegg_jesko      : { hp:1600, kg:1420, kmh:480, drive:'RWD', grip:1.18 },
+  lamborghini_gallardo  : { hp:500, kg:1430, kmh:315, drive:'AWD', grip:1.12 },
+  lamborghini_huracan   : { hp:610, kg:1422, kmh:325, drive:'AWD', grip:1.16 },
+  lamborghini_urus      : { hp:650, kg:2200, kmh:305, drive:'AWD', grip:1 },
+  nissan_silvia_s15     : { hp:250, kg:1250, kmh:250, drive:'RWD', grip:1.12 },
+  onuk_sazan_lm         : { hp:512, kg:1100, kmh:300, drive:'RWD', grip:1.16 },
+  opel_corsa_d          : { hp:75, kg:1100, kmh:170, drive:'FWD', grip:.92 },
+  peugeot_partner_tepee : { hp:92, kg:1450, kmh:170, drive:'FWD', grip:.8 },
+  peugeot_203           : { hp:42, kg:900, kmh:115, drive:'RWD', grip:.86 },
+  renault_boreal        : { hp:145, kg:1450, kmh:185, drive:'FWD', grip:.88 },
+  renault_5_duz         : { hp:45, kg:780, kmh:135, drive:'FWD', grip:.96 },
+  renault_duster        : { hp:130, kg:1350, kmh:180, drive:'AWD', grip:.86 },
+  suzuki_swift          : { hp:83, kg:950, kmh:175, drive:'FWD', grip:.96 },
+  tesla_roadster        : { hp:1000, kg:1800, kmh:400, drive:'AWD', grip:1.12, ev:true },
+  togg_t10x             : { hp:435, kg:2000, kmh:185, drive:'AWD', grip:.94, ev:true },
+  toyota_yaris          : { hp:125, kg:1100, kmh:185, drive:'FWD', grip:.96 },
+  vw_touareg_w12        : { hp:450, kg:2500, kmh:250, drive:'AWD', grip:.9 },
+  volvo_850_t5r         : { hp:240, kg:1500, kmh:250, drive:'FWD', grip:.98 },
+  volvo_xc40            : { hp:197, kg:1700, kmh:180, drive:'AWD', grip:.9 },
+  volvo_xc90            : { hp:250, kg:2000, kmh:190, drive:'AWD', grip:.86 },
+  nissan_s30z_devil     : { hp:600, kg:1050, kmh:300, drive:'RWD', grip:1.12 },
   // Renault 12 ailesi: eski değerler
   r12_gordini:        { hp:125, kg:900,  drive:'FWD', legacy:true },
   r12_sw:             { hp:72,  kg:1000, drive:'FWD', legacy:true },
@@ -313,12 +400,12 @@ function deriveStats(card) {
   if (!sp || sp.legacy) {
     return { top: r.top, grip: r.grip, accelT: 5.5, kmh: Math.round(r.top * 230), hp: sp ? sp.hp : 0, drive: sp ? sp.drive : '', legacy: true };
   }
-  const top = 0.78 + 0.30 * clampV((sp.kmh - 130) / 130, 0, 1.154);   // 280 km/h'e kadar sayılır
+  const top = 0.78 + 0.30 * clampV((sp.kmh - 130) / 130, 0, 1.3077);   // 300 km/h'e kadar sayılır
   const pw = sp.hp / (sp.kg / 1000);                      // beygir / ton
   let accelT = clampV(9.0 - 0.0205 * pw, 3.8, 8);         // tepe hıza ulaşma süresi (sn)
   if (sp.ev) accelT *= 0.85;
   const grip = typeof sp.grip === 'number' ? sp.grip : (sp.drive === 'AWD' ? 1.10 : sp.drive === 'RWD' ? 0.95 : 0.97);
-  return { top, grip, accelT, kmh: sp.kmh, hp: sp.hp, drive: sp.drive };
+  return { top, grip, accelT, kmh: Math.min(300, sp.kmh), hp: sp.hp, drive: sp.drive };
 }
 
 
@@ -571,7 +658,7 @@ window.__tg = dbg;
 function modStats(d, id) {            // 🔧 Modifiye: sadece oyuncunun arabasına
   const m = (MODS && MODS[id]) || {}, e = m.engine|0, tr = m.tires|0, tb = m.turbo|0;
   if (!e && !tr && !tb) return d;
-  return Object.assign({}, d, { top: d.top*(1+.03*e), kmh: Math.round(d.kmh*(1+.03*e)), hp: d.hp ? Math.round(d.hp*(1+.06*e)) : d.hp,
+  return Object.assign({}, d, { top: Math.min(d.top*(1+.03*e), .78 + .30*1.3077), kmh: Math.min(300, Math.round(d.kmh*(1+.03*e))), hp: d.hp ? Math.round(d.hp*(1+.06*e)) : d.hp,
     grip: d.grip*(1+.04*tr), accelT: Math.max(2.8, d.accelT*(1-.06*tb)) });
 }
 function carStats(card, isPlayer) { const d = deriveStats(card); return isPlayer ? modStats(d, card.id) : d; }
