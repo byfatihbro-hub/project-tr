@@ -61,7 +61,7 @@ const DAILY_REWARDS = [5, 6, 8, 10, 12, 15, 25];
 const TOUGE_REWARD = [2, 3, 4, 6, 8, 12, 14, 16, 18, 22];                // rakip sırasına göre
 const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46, 48, 51, 53, 57];         // saniye: bundan hızlı bitiş = hile sayılır
 // Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
-const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.02, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 14, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.97, "pace": 1.22, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 16, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.04, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 18, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.98, "pace": 1.24, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 22, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.06, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 26, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.99, "pace": 1.15, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 32, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.188, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 24, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.98, "pace": 1.25, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 28, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.207, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 32, "minTime": 55}, {"name": "Kutup Hattı • FİNAL BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.99, "pace": 1.235, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 40, "minTime": 55, "boss": true}];
+const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 24, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.85, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 26, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 28, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.85, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 32, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 36, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.85, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 42, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 34, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.85, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 38, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 42, "minTime": 55}, {"name": "Kutup Hattı • FİNAL BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.85, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 50, "minTime": 55, "boss": true}];
 // 🔧 ARAÇ MODİFİYE: her parça 3 seviye, puanla alınır (puan sunucuda düşer)
 const MOD_PARTS = {
     engine: { name: 'Motor',  cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
@@ -597,21 +597,29 @@ io.on('connection', async (socket) => {
     socket.on('chat message', async (data) => {
         try {
             // 👑 Admin komutu: /puan KullanıcıAdı Miktar YöneticiPIN  (mesaj olarak yayınlanmaz, sunucuda kalır)
-            if (typeof data.text === 'string' && data.text.startsWith('/puan ')) {
-                if (ADMIN_PIN && socket.username && groupSettings.admins.includes(socket.username)) {
+            if (typeof data.text === 'string' && /^\/puan(\s|$)/.test(data.text)) {
+                const say = (m) => socket.emit('admin_msg', m);
+                try {
+                    if (!ADMIN_PIN) return say('Sunucuda ADMIN_PIN ayarlı değil (Render > Environment).');
+                    if (!socket.username || !groupSettings.admins.includes(socket.username)) return say('Yönetici değilsin. Önce Grup Bilgisi > Yönetici Şifresi ile yönetici ol.');
                     const parts = data.text.trim().split(/\s+/);
+                    if (parts.length < 4) return say('Kullanım: /puan KullanıcıAdı Miktar YöneticiPIN');
                     const pin = parts[parts.length - 1];
                     const amount = parseInt(parts[parts.length - 2], 10);
                     const target = parts.slice(1, -2).join(' ');
-                    if (pin === ADMIN_PIN && target && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 100000) {
-                        const tUser = await UserSession.findOne({ username: target });
-                        if (tUser) {
-                            tUser.points = Math.max(0, tUser.points + amount);
-                            await tUser.save();
-                            broadcastActiveUsers();
-                        }
+                    if (pin !== ADMIN_PIN) return say('Komutun sonundaki yönetici şifresi yanlış.');
+                    if (!target || !Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 100000) return say('Miktar geçersiz (0 olamaz, en fazla 100000).');
+                    let tUser = await UserSession.findOne({ username: target });
+                    if (!tUser) {   // büyük/küçük harf farkını da dene
+                        const esc = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        tUser = await UserSession.findOne({ username: new RegExp('^' + esc + '$', 'i') });
                     }
-                }
+                    if (!tUser) return say('"' + target + '" adında kullanıcı bulunamadı.');
+                    const np = Math.max(0, (tUser.points || 0) + amount);
+                    await UserSession.updateOne({ username: tUser.username }, { $set: { points: np } });
+                    broadcastActiveUsers();
+                    say(tUser.username + ' kullanıcısına ' + amount + ' puan işlendi. Yeni puanı: ' + np);
+                } catch (err) { console.error('/puan hatası:', err); say('Sunucu hatası: ' + err.message); }
                 return;
             }
             const cleanUser = data.user ? data.user.trim() : '';
