@@ -58,10 +58,10 @@ const ADMIN_PIN = process.env.ADMIN_PIN || '';   // boşsa PIN ile admin olma ve
 
 // 🎁 Günlük giriş ödülleri (7 günlük döngü) ve Kış Touge ödülleri
 const DAILY_REWARDS = [5, 6, 8, 10, 12, 15, 25];
-const TOUGE_REWARD = [2, 3, 4, 6, 8, 12];                // rakip sırasına göre
-const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46];         // saniye: bundan hızlı bitiş = hile sayılır
+const TOUGE_REWARD = [2, 3, 4, 6, 8, 12, 14, 16, 18, 22];                // rakip sırasına göre
+const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46, 48, 51, 53, 57];         // saniye: bundan hızlı bitiş = hile sayılır
 // Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
-const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.02, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 14, "minTime": 50}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.97, "pace": 1.22, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 16, "minTime": 52, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.04, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 18, "minTime": 54}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.98, "pace": 1.24, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 22, "minTime": 56, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.06, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 26, "minTime": 58}, {"name": "Zirve Hattı • FİNAL BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.99, "pace": 1.15, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 32, "minTime": 60, "boss": true}];
+const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.02, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 14, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.97, "pace": 1.22, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 16, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.04, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 18, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.98, "pace": 1.24, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 22, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.06, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 26, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.99, "pace": 1.15, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 32, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.188, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 24, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.98, "pace": 1.25, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 28, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.207, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 32, "minTime": 55}, {"name": "Kutup Hattı • FİNAL BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.99, "pace": 1.235, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 40, "minTime": 55, "boss": true}];
 // 🔧 ARAÇ MODİFİYE: her parça 3 seviye, puanla alınır (puan sunucuda düşer)
 const MOD_PARTS = {
     engine: { name: 'Motor',  cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
@@ -79,12 +79,12 @@ function modsMap(arr) {
 const groupRate = {};   // grup kurma hız sınırı
 const MIN_TIME_SLACK = 0.9;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
 // 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
-const KUS_FIRST = [20, 25, 30, 35, 60];                  // ilk kez yenince
-const KUS_REPEAT = [2, 2, 3, 3, 5];                      // tekrar yenince
-const KUS_MIN_TIME = [30, 32, 34, 36, 40];               // saniye: bundan kısa süren yarış geçersiz (hile önlemi)
+const KUS_FIRST = [20, 25, 30, 35, 60, 40, 45, 50, 80];                  // ilk kez yenince
+const KUS_REPEAT = [2, 2, 3, 3, 5, 4, 4, 5, 8];                      // tekrar yenince
+const KUS_MIN_TIME = [30, 32, 34, 36, 40, 44, 48, 51, 54];               // saniye: bundan kısa süren yarış geçersiz (hile önlemi)
 const KUS_REPEAT_HOURLY = 60;                            // tekrar galibiyetlerden saatte en fazla bu kadar puan (Infinity yaparsan sınırsız)
 const kusHour = {};
-const DAILY_POINT_LIMIT = 40;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
+const DAILY_POINT_LIMIT = 60;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
 const dailyPts = {};
 const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
