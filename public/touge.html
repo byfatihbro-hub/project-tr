@@ -194,11 +194,49 @@ const CARDS = [
   { id:'civic_es',           name:'Honda Civic',                           rarity:'normal',     body:'#c8c8d0', acc:'#333' },
   { id:'r5_etech',           name:'Renault 5 E-Tech',                      rarity:'normal',     body:'#e86f2a', acc:'#fff' },
   { id:'twingo_90s',         name:'Renault Twingo',                        rarity:'normal',     body:'#e24e8a', acc:'#fff' },
-  { id:'kia_carnival',       name:'Kia Carnival',                          rarity:'blup',       body:'#8f9aa8', acc:'#222', tall:true }
+  { id:'kia_carnival',       name:'Kia Carnival',                          rarity:'blup',       body:'#8f9aa8', acc:'#222', tall:true },
+  { id:'anadol_stc16', name:'Anadol STC-16', rarity:'limited', body:'#f2c230', acc:'#222' },
+  { id:'anadol_a1', name:'Anadol A1', rarity:'limited', body:'#ececec', acc:'#6b4a2a' },
+  { id:'clio_rs', name:'Renault Clio RS', rarity:'ultra_rare', body:'#f0c020', acc:'#222' },
+  { id:'clio_v6', name:'Renault Clio V6', rarity:'mythic', body:'#1f5fd0', acc:'#ddd' },
+  { id:'clio_williams', name:'Renault Clio Williams', rarity:'mythic', body:'#14204a', acc:'#d4b24a' },
+  { id:'dacia_1310', name:'Dacia 1310', rarity:'mythic', body:'#9db4cf', acc:'#333' },
+  { id:'fiat_doblo', name:'Fiat Doblo', rarity:'normal', body:'#4a5260', acc:'#ccc', tall:true },
+  { id:'doblo_sandstorm', name:'Fiat Doblo Sandstorm 4x4', rarity:'limited', body:'#c9b23a', acc:'#222', tall:true },
+  { id:'ferrari_dino', name:'Ferrari Dino 246', rarity:'limited', body:'#f2f2f2', acc:'#c1272d' },
+  { id:'fiat_131', name:'Fiat 131 S1600', rarity:'normal', body:'#d9822b', acc:'#222' },
+  { id:'fiat_131_abarth', name:'Fiat 131 Abarth Rally', rarity:'mythic', body:'#1d5bd6', acc:'#f2f2f2' },
+  { id:'fiat_coupe', name:'Fiat Coupe 20V Turbo Plus', rarity:'mythic', body:'#1b3aa8', acc:'#ddd' },
+  { id:'fiat_tempra', name:'Fiat Tempra', rarity:'normal', body:'#f2f2f2', acc:'#444' },
+  { id:'ford_escort_mk1', name:'Ford Escort Mk1', rarity:'normal', body:'#b25a32', acc:'#222' },
+  { id:'ford_escort_rs', name:'Ford Escort RS Cosworth', rarity:'ultra_rare', body:'#1a2a8c', acc:'#ddd' },
+  { id:'ford_focus_st', name:'Ford Focus ST', rarity:'ultra_rare', body:'#f2b800', acc:'#222' },
+  { id:'ford_sierra_rs', name:'Ford Sierra RS Cosworth', rarity:'ultra_rare', body:'#f2f2f2', acc:'#222' },
+  { id:'ford_taunus', name:'Ford Taunus', rarity:'normal', body:'#b9c2cc', acc:'#333' },
+  { id:'honda_crv_2015', name:'Honda CR-V (2015)', rarity:'normal', body:'#f2f2f2', acc:'#333', tall:true },
+  { id:'leyland_mini', name:'Leyland Mini 1000', rarity:'ultra_rare', body:'#c9d65a', acc:'#222' },
+  { id:'megane4_rs', name:'Renault Megane 4 R.S.', rarity:'rare', body:'#f2c020', acc:'#222' },
+  { id:'megane2_rs', name:'Renault Megane 2 R.S.', rarity:'mythic', body:'#d02027', acc:'#222' },
+  { id:'renault_sport_rs01', name:'Renault Sport R.S. 01', rarity:'limited', body:'#f2d020', acc:'#222' },
+  { id:'honda_crv_2002', name:'Honda CR-V (2002)', rarity:'normal', body:'#b9bcc2', acc:'#333', tall:true },
+  { id:'bmw_e46_coupe', name:'BMW E46 Coupe', rarity:'ultra_rare', body:'#4a9ad8', acc:'#ddd' },
+  { id:'ferrari_f40', name:'Ferrari F40', rarity:'limited', body:'#d4202a', acc:'#fff' },
+  { id:'fiat_131_abarth_kirmizi', name:'Fiat 131 Abarth Rally (Kırmızı)', rarity:'ultra_rare', body:'#d4301f', acc:'#222' },
+  { id:'golf_r', name:'Volkswagen Golf R', rarity:'super_rare', body:'#1d4fd6', acc:'#ddd' },
+  { id:'honda_civic_eg', name:'Honda Civic EG', rarity:'super_rare', body:'#8a1c3a', acc:'#ddd' },
+  { id:'honda_hrv', name:'Honda HR-V', rarity:'normal', body:'#c43a3a', acc:'#333', tall:true },
+  { id:'hyundai_i20n', name:'Hyundai i20 N', rarity:'rare', body:'#5a8de8', acc:'#222' },
+  { id:'koenigsegg_agera_r', name:'Koenigsegg Agera R', rarity:'limited', body:'#e8e8ee', acc:'#222' },
+  { id:'bmw_m3_e36', name:'BMW M3 E36 Coupe', rarity:'ultra_rare', body:'#8a8f98', acc:'#222' },
+  { id:'mercedes_amg_gt63', name:'Mercedes-AMG GT 63', rarity:'mythic', body:'#c9ccd4', acc:'#222' },
+  { id:'mazda_rx7_fd', name:'Mazda RX-7 FD', rarity:'mythic', body:'#f2d020', acc:'#222' },
+  { id:'tofas_murat_131', name:'Tofaş Murat 131', rarity:'normal', body:'#7c8a9c', acc:'#333' },
+  { id:'toyota_gr_yaris', name:'Toyota GR Yaris', rarity:'mythic', body:'#f2f2f2', acc:'#d9232b' }
 ];
 const CARD_BY_ID = {}; CARDS.forEach(c => CARD_BY_ID[c.id] = c);
 const STARTER = { id:'starter', name:'Başlangıç Arabası', rarity:'normal', body:'#d8dde8', acc:'#2a5bd7', starter:true };
-const cardImg = id => '/cars/' + id + '.webp';
+const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris"};
+const cardImg = id => '/cars/' + encodeURIComponent(CAR_FILES[id] || id) + '.webp';
 const clampV = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ======================================================
@@ -227,6 +265,44 @@ const SPECS = {
   r5_etech:           { hp:150, kg:1450, kmh:150, drive:'FWD', grip:1.0, ev:true },
   twingo_90s:         { hp:55,  kg:800,  kmh:145, drive:'FWD', grip:.90 },
   kia_carnival:       { hp:144, kg:1900, kmh:175, drive:'FWD', grip:.78 },
+  // 🆕 Yeni kartlar
+  anadol_stc16          : { hp:68, kg:850, kmh:155, drive:'RWD', grip:.92 },
+  anadol_a1             : { hp:54, kg:1000, kmh:130, drive:'RWD', grip:.88 },
+  clio_rs               : { hp:220, kg:1204, kmh:235, drive:'FWD', grip:1.08 },
+  clio_v6               : { hp:255, kg:1400, kmh:245, drive:'RWD', grip:1.1 },
+  clio_williams         : { hp:150, kg:981, kmh:215, drive:'FWD', grip:1.08 },
+  dacia_1310            : { hp:54, kg:920, kmh:140, drive:'FWD', grip:.9 },
+  fiat_doblo            : { hp:75, kg:1300, kmh:155, drive:'FWD', grip:.8 },
+  doblo_sandstorm       : { hp:300, kg:1500, kmh:210, drive:'AWD', grip:.95 },
+  ferrari_dino          : { hp:195, kg:1080, kmh:235, drive:'RWD', grip:1 },
+  fiat_131              : { hp:75, kg:1000, kmh:150, drive:'RWD', grip:.92 },
+  fiat_131_abarth       : { hp:230, kg:1050, kmh:215, drive:'RWD', grip:1.06 },
+  fiat_coupe            : { hp:220, kg:1300, kmh:250, drive:'FWD', grip:1.05 },
+  fiat_tempra           : { hp:86, kg:1100, kmh:170, drive:'FWD', grip:.93 },
+  ford_escort_mk1       : { hp:57, kg:800, kmh:135, drive:'RWD', grip:.92 },
+  ford_escort_rs        : { hp:227, kg:1275, kmh:230, drive:'AWD', grip:1.12 },
+  ford_focus_st         : { hp:250, kg:1400, kmh:248, drive:'FWD', grip:1.06 },
+  ford_sierra_rs        : { hp:204, kg:1200, kmh:235, drive:'RWD', grip:1 },
+  ford_taunus           : { hp:72, kg:1050, kmh:150, drive:'RWD', grip:.9 },
+  honda_crv_2015        : { hp:160, kg:1560, kmh:190, drive:'AWD', grip:.86 },
+  leyland_mini          : { hp:39, kg:640, kmh:120, drive:'FWD', grip:1 },
+  megane4_rs            : { hp:280, kg:1430, kmh:255, drive:'FWD', grip:1.1 },
+  megane2_rs            : { hp:225, kg:1230, kmh:236, drive:'FWD', grip:1.06 },
+  renault_sport_rs01    : { hp:550, kg:1100, kmh:300, drive:'RWD', grip:1.16 },
+  honda_crv_2002        : { hp:150, kg:1400, kmh:180, drive:'AWD', grip:.86 },
+  bmw_e46_coupe         : { hp:231, kg:1450, kmh:250, drive:'RWD', grip:1.04 },
+  ferrari_f40           : { hp:478, kg:1250, kmh:324, drive:'RWD', grip:1.1 },
+  fiat_131_abarth_kirmizi: { hp:140, kg:1050, kmh:190, drive:'RWD', grip:1.02 },
+  golf_r                : { hp:320, kg:1550, kmh:250, drive:'AWD', grip:1.12 },
+  honda_civic_eg        : { hp:160, kg:1060, kmh:210, drive:'FWD', grip:1.05 },
+  honda_hrv             : { hp:130, kg:1300, kmh:185, drive:'FWD', grip:.86 },
+  hyundai_i20n          : { hp:204, kg:1190, kmh:230, drive:'FWD', grip:1.06 },
+  koenigsegg_agera_r    : { hp:1140, kg:1435, kmh:418, drive:'RWD', grip:1.14 },
+  bmw_m3_e36            : { hp:321, kg:1460, kmh:250, drive:'RWD', grip:1.06 },
+  mercedes_amg_gt63     : { hp:585, kg:1950, kmh:315, drive:'AWD', grip:1.08 },
+  mazda_rx7_fd          : { hp:280, kg:1280, kmh:250, drive:'RWD', grip:1.12 },
+  tofas_murat_131       : { hp:85, kg:950, kmh:160, drive:'RWD', grip:.92 },
+  toyota_gr_yaris       : { hp:280, kg:1280, kmh:230, drive:'AWD', grip:1.16 },
   // Renault 12 ailesi: eski değerler
   r12_gordini:        { hp:125, kg:900,  drive:'FWD', legacy:true },
   r12_sw:             { hp:72,  kg:1000, drive:'FWD', legacy:true },
@@ -237,7 +313,7 @@ function deriveStats(card) {
   if (!sp || sp.legacy) {
     return { top: r.top, grip: r.grip, accelT: 5.5, kmh: Math.round(r.top * 230), hp: sp ? sp.hp : 0, drive: sp ? sp.drive : '', legacy: true };
   }
-  const top = 0.78 + 0.30 * clampV((sp.kmh - 130) / 130, 0, 1);
+  const top = 0.78 + 0.30 * clampV((sp.kmh - 130) / 130, 0, 1.154);   // 280 km/h'e kadar sayılır
   const pw = sp.hp / (sp.kg / 1000);                      // beygir / ton
   let accelT = clampV(9.0 - 0.0205 * pw, 3.8, 8);         // tepe hıza ulaşma süresi (sn)
   if (sp.ev) accelT *= 0.85;
@@ -252,16 +328,24 @@ const BASE = [
   { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, pace:.859, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
   { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, pace:.943, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
   { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, pace:.897, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
-  { boss:true, name:'Zigana BOSS', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.97, pace:1.0, seed:67, maxCurve:7.6, hairpins:5, len:3300 }
+  { boss:true, name:'Zigana BOSS', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.97, pace:1.0, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
+  { name:'Sümela Virajları', driver:'Elif', rival:'clio_williams', skill:0.9, pace:1.065, seed:41, maxCurve:7.2, hairpins:5, len:3500 },
+  { name:'Erciyes Serpantini', driver:'Ozan', rival:'fiat_131_abarth', skill:0.91, pace:1.076, seed:59, maxCurve:7.6, hairpins:6, len:3700 },
+  { name:'Nemrut Geçidi', driver:'Derya', rival:'ford_focus_st', skill:0.94, pace:1.036, seed:71, maxCurve:7.9, hairpins:7, len:3900 },
+  { boss:true, name:'Kaçkar BOSS', driver:'Kaçkar Cem', rival:'megane4_rs', skill:0.98, pace:1.067, seed:89, maxCurve:8.4, hairpins:9, len:4200 }
 ];
 // ❄ Etkinlik aşamaları: normalde sunucudaki etkinlik.json'dan gelir. Bu liste sunucu liste göndermezse kullanılır.
 const DEFAULT_EVENT = [
-  { name:'Fırtına Virajı • Tur 1',     driver:'Aylin',  rival:'r12_gordini',  skill:.86, pace:1.02,  seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo',  skill:.97, pace:1.22,  seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { name:'Buzul Geçidi • Tur 1',       driver:'Tuna',   rival:'r25_turbo',    skill:.92, pace:1.04,  seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { boss:true, name:'Buzul Geçidi • BOSS',   driver:'Ayaz',  rival:'civic_ek9',  skill:.98, pace:1.24,  seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { name:'Zirve Hattı • Tur 1',        driver:'Berk',   rival:'subaru_spec_d',skill:.95, pace:1.06,  seed:173, maxCurve:8.0, hairpins:8, len:3800 },
-  { boss:true, name:'Zirve Hattı • FİNAL BOSS', driver:'Yıldız "Cosworth"', rival:'subaru_cs400', skill:.99, pace:1.15, seed:173, maxCurve:8.0, hairpins:8, len:3800 }
+  { name:'Fırtına Virajı • Tur 1', driver:'Aylin', rival:'r12_gordini', skill:0.86, pace:1.02, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo', skill:0.97, pace:1.22, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { name:'Buzul Geçidi • Tur 1', driver:'Tuna', rival:'r25_turbo', skill:0.92, pace:1.04, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { boss:true, name:'Buzul Geçidi • BOSS', driver:'Ayaz', rival:'civic_ek9', skill:0.98, pace:1.24, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { name:'Zirve Hattı • Tur 1', driver:'Berk', rival:'subaru_spec_d', skill:0.95, pace:1.06, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { boss:true, name:'Zirve Hattı • BOSS', driver:'Yıldız \"Cosworth\"', rival:'subaru_cs400', skill:0.99, pace:1.15, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { name:'Kristal Vadi • Tur 1', driver:'Lara', rival:'clio_williams', skill:0.95, pace:1.188, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
+  { boss:true, name:'Kristal Vadi • BOSS', driver:'Mert', rival:'fiat_131_abarth', skill:0.98, pace:1.25, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
+  { name:'Kutup Hattı • Tur 1', driver:'Poyraz', rival:'ford_focus_st', skill:0.96, pace:1.207, seed:257, maxCurve:8.3, hairpins:9, len:4100 },
+  { boss:true, name:'Kutup Hattı • FİNAL BOSS', driver:'Kutup Kaan', rival:'megane4_rs', skill:0.99, pace:1.235, seed:257, maxCurve:8.3, hairpins:9, len:4100 }
 ].map(x => Object.assign({ event:true }, x));
 let STAGES = BASE.concat(DEFAULT_EVENT);
 function rebuildStages() {
@@ -278,7 +362,7 @@ function rebuildStages() {
   }
   STAGES = BASE.concat(ev);
 }
-const BASE_STAGES = 6;       // normal aşama sayısı
+const BASE_STAGES = 10;       // normal aşama sayısı
 let eventInfo = null;        // sunucudan gelir: { active, name, daysLeft, ... }
 const isLocked = i => i < BASE_STAGES ? i > prog.cleared : (i - BASE_STAGES) > (prog.ev || 0);
 const isCleared = i => i < BASE_STAGES ? i < prog.cleared : (i - BASE_STAGES) < (prog.ev || 0);
