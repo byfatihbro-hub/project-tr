@@ -680,11 +680,49 @@
             { id: 'civic_es',           name: 'Honda Civic',                           series: 'Türk Modifiyeleri', rarity: 'normal' },
             { id: 'r5_etech',           name: 'Renault 5 E-Tech',                      series: 'Retro Hatch',       rarity: 'normal' },
             { id: 'twingo_90s',         name: 'Renault Twingo',                        series: "90's Icon",         rarity: 'normal' },
-            { id: 'kia_carnival',       name: 'Kia Carnival',                          series: 'MPV Power',         rarity: 'blup' }
+            { id: 'kia_carnival',       name: 'Kia Carnival',                          series: 'MPV Power',         rarity: 'blup' },
+            { id: 'anadol_stc16', name: 'Anadol STC-16', series: 'Süper Türk Canavarı', rarity: 'limited' },
+            { id: 'anadol_a1', name: 'Anadol A1', series: 'Türk Klasikleri', rarity: 'limited' },
+            { id: 'clio_rs', name: 'Renault Clio RS', series: 'Ultra HotHatch', rarity: 'ultra_rare' },
+            { id: 'clio_v6', name: 'Renault Clio V6', series: 'Mythic Mid-Engine', rarity: 'mythic' },
+            { id: 'clio_williams', name: 'Renault Clio Williams', series: 'HotHatch', rarity: 'mythic' },
+            { id: 'dacia_1310', name: 'Dacia 1310', series: 'Türkiye Klasikleri', rarity: 'mythic' },
+            { id: 'fiat_doblo', name: 'Fiat Doblo', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'doblo_sandstorm', name: 'Fiat Doblo Sandstorm 4x4', series: 'Türkiye Motor Sporları', rarity: 'limited' },
+            { id: 'ferrari_dino', name: 'Ferrari Dino 246', series: 'Classic Ferrari', rarity: 'limited' },
+            { id: 'fiat_131', name: 'Fiat 131 S1600', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'fiat_131_abarth', name: 'Fiat 131 Abarth Rally', series: 'Rally Legends', rarity: 'mythic' },
+            { id: 'fiat_coupe', name: 'Fiat Coupe 20V Turbo Plus', series: 'Street Killers', rarity: 'mythic' },
+            { id: 'fiat_tempra', name: 'Fiat Tempra', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'ford_escort_mk1', name: 'Ford Escort Mk1', series: 'Old Dailys', rarity: 'normal' },
+            { id: 'ford_escort_rs', name: 'Ford Escort RS Cosworth', series: 'Race Edge', rarity: 'ultra_rare' },
+            { id: 'ford_focus_st', name: 'Ford Focus ST', series: 'HotHatch', rarity: 'ultra_rare' },
+            { id: 'ford_sierra_rs', name: 'Ford Sierra RS Cosworth', series: 'Race Edge', rarity: 'ultra_rare' },
+            { id: 'ford_taunus', name: 'Ford Taunus', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'honda_crv_2015', name: 'Honda CR-V (2015)', series: 'Günlük SUV', rarity: 'normal' },
+            { id: 'leyland_mini', name: 'Leyland Mini 1000', series: 'İngiliz Klasikleri', rarity: 'ultra_rare' },
+            { id: 'megane4_rs', name: 'Renault Megane 4 R.S.', series: 'Hot Hatch', rarity: 'rare' },
+            { id: 'megane2_rs', name: 'Renault Megane 2 R.S.', series: 'Hot Hatch', rarity: 'mythic' },
+            { id: 'renault_sport_rs01', name: 'Renault Sport R.S. 01', series: 'Race Edge', rarity: 'limited' },
+            { id: 'honda_crv_2002', name: 'Honda CR-V (2002)', series: 'Günlük SUV', rarity: 'normal' },
+            { id: 'bmw_e46_coupe', name: 'BMW E46 Coupe', series: 'Street İcons', rarity: 'ultra_rare' },
+            { id: 'ferrari_f40', name: 'Ferrari F40', series: 'Supercar Legend', rarity: 'limited' },
+            { id: 'fiat_131_abarth_kirmizi', name: 'Fiat 131 Abarth Rally (Kırmızı)', series: 'Rally Legends', rarity: 'ultra_rare' },
+            { id: 'golf_r', name: 'Volkswagen Golf R', series: 'HotHatch', rarity: 'super_rare' },
+            { id: 'honda_civic_eg', name: 'Honda Civic EG', series: 'Türk Modifiyeleri', rarity: 'super_rare' },
+            { id: 'honda_hrv', name: 'Honda HR-V', series: 'Daily SUV', rarity: 'normal' },
+            { id: 'hyundai_i20n', name: 'Hyundai i20 N', series: 'Daily Hot Hatch', rarity: 'rare' },
+            { id: 'koenigsegg_agera_r', name: 'Koenigsegg Agera R', series: 'Hypercar', rarity: 'limited' },
+            { id: 'bmw_m3_e36', name: 'BMW M3 E36 Coupe', series: 'Türk Modifiyeleri', rarity: 'ultra_rare' },
+            { id: 'mercedes_amg_gt63', name: 'Mercedes-AMG GT 63', series: 'Supercar', rarity: 'mythic' },
+            { id: 'mazda_rx7_fd', name: 'Mazda RX-7 FD', series: 'Initial D Edition', rarity: 'mythic' },
+            { id: 'tofas_murat_131', name: 'Tofaş Murat 131', series: 'Türk Modifiyeleri', rarity: 'normal' },
+            { id: 'toyota_gr_yaris', name: 'Toyota GR Yaris', series: 'Rally Hatch', rarity: 'mythic' }
         ];
         const CARD_BY_ID = {};
         CARDS.forEach(c => { CARD_BY_ID[c.id] = c; });
-        const cardImage = (id) => '/cars/' + id + '.webp';
+        const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris"};   // yeni kartların dosya adları (id -> public/cars/<dosya>.webp)
+        const cardImage = (id) => '/cars/' + encodeURIComponent(CAR_FILES[id] || id) + '.webp';
         const cardWeight = (c) => RARITY[c.rarity].weight;
 
         // Koleksiyon bu tarayıcıda (localStorage) kullanıcı adına göre saklanır
@@ -912,7 +950,7 @@
                 const c = CARD_BY_ID[id]; const m = modState.mods[id] || {};
                 const tot = (m.engine || 0) + (m.tires || 0) + (m.turbo || 0);
                 const row = document.createElement('div'); row.className = 'mod-car';
-                row.innerHTML = '<img src="/cars/' + id + '.webp" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/9</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
+                row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/9</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
                 row.onclick = () => { modSel = (modSel === id ? null : id); modRender(); };
                 body.appendChild(row);
                 if (modSel === id) {
