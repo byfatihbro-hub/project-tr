@@ -321,6 +321,54 @@ function deriveStats(card) {
   return { top, grip, accelT, kmh: sp.kmh, hp: sp.hp, drive: sp.drive };
 }
 
+
+/* ======================================================
+   📖 HİKAYE / DİYALOG (son bölümler)  — satırlar: ['r' rakip | 'p' sen | 'n' anlatıcı, 'metin']  ({ad} = senin adın)
+   ====================================================== */
+function showStory(lines, st, imgUrl, done, sceneLabel) {
+  try {
+    const nm = (user || 'Sürücü');
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(ellipse at 50% 30%,rgba(40,70,120,.55),rgba(3,6,16,.94));font-family:inherit;color:#fff;user-select:none;-webkit-user-select:none;';
+    ov.innerHTML = '<div style="position:absolute;top:12px;left:0;right:0;text-align:center;font-weight:800;letter-spacing:2px;font-size:13px;color:#9cd6ff">' + (sceneLabel || '') + '</div>' +
+      '<button id="stSkip" style="position:absolute;top:10px;right:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Atla ⏭</button>' +
+      '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding:44px 12px 8px;min-height:0">' +
+        '<img id="stImg" src="' + imgUrl + '" style="max-height:100%;max-width:60vw;object-fit:contain;border-radius:12px;box-shadow:0 0 40px rgba(120,180,255,.35);transition:opacity .3s,transform .3s" onerror="this.style.display=\'none\'"></div>' +
+      '<div id="stBox" style="margin:0 auto 14px;width:min(94vw,760px);background:rgba(10,16,32,.92);border:2px solid #4facfe;border-radius:14px;padding:12px 16px 10px;cursor:pointer;box-shadow:0 6px 30px rgba(0,0,0,.6)">' +
+        '<div id="stWho" style="font-weight:900;color:#ffd23c;margin-bottom:4px;font-size:15px"></div>' +
+        '<div id="stTxt" style="font-size:16px;line-height:1.45;min-height:70px"></div>' +
+        '<div id="stHint" style="text-align:right;font-size:12px;color:#9cd6ff;margin-top:2px">Devam ▶</div></div>';
+    document.body.appendChild(ov);
+    let i = -1, typing = false, tmr = 0, full = '';
+    const $s = id => ov.querySelector('#' + id);
+    function close() { clearInterval(tmr); document.removeEventListener('keydown', onKey, true); ov.remove(); try { done && done(); } catch (e) {} }
+    function show(k) {
+      const L = lines[k], who = L[0], txt = String(L[1]).replace(/\{ad\}/g, nm);
+      $s('stWho').textContent = who === 'r' ? st.driver : who === 'p' ? nm : '';
+      $s('stWho').style.color = who === 'r' ? '#ff6b7a' : who === 'p' ? '#6bffa8' : '#ffd23c';
+      $s('stTxt').style.fontStyle = who === 'n' ? 'italic' : 'normal';
+      $s('stImg').style.opacity = who === 'p' ? '.35' : '1'; $s('stImg').style.transform = who === 'r' ? 'scale(1.04)' : 'scale(1)';
+      $s('stHint').textContent = k === lines.length - 1 ? 'Başla ▶' : 'Devam ▶';
+      full = txt; $s('stTxt').textContent = ''; typing = true; let c = 0; clearInterval(tmr);
+      tmr = setInterval(() => { c += 1; $s('stTxt').textContent = full.slice(0, c); if (c >= full.length) { typing = false; clearInterval(tmr); } }, 24);
+    }
+    function next() { if (typing) { clearInterval(tmr); $s('stTxt').textContent = full; typing = false; return; } i++; if (i >= lines.length) close(); else show(i); }
+    function onKey(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } else if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    $s('stBox').addEventListener('click', next); $s('stImg').addEventListener('click', next);
+    $s('stSkip').addEventListener('click', e => { e.stopPropagation(); close(); });
+    document.addEventListener('keydown', onKey, true);
+    next();
+  } catch (e) { try { done && done(); } catch (e2) {} }
+}
+const storySeenKey = st => 'project_tr_story_v1_' + (user || '') + '_' + st.name;
+const storySeen = st => { try { return !!localStorage.getItem(storySeenKey(st)); } catch (e) { return true; } };
+const storyMark = st => { try { localStorage.setItem(storySeenKey(st), '1'); } catch (e) {} };
+
+const STORY_KAAN = [["n", "Kutup Hattı. Rüzgâr kesildi, kar bile havada asılı kaldı. Zirvede tek bir araç: sarı Megane R.S."], ["n", "Kapı açılıyor. Kutup Kaan yavaşça arabadan iniyor, gözlerini kısıp sana bakıyor."], ["r", "Demek geldin... Sonunda geldin, {ad}."], ["r", "Burası Kış Festivali'nin son durağı. Fırtına Virajı'nda Aylin ile Deniz'i, Buzul Geçidi'nde Tuna ile Ayaz'ı, Zirve Hattı'nda Berk ile Yıldız'ı geçtin. Kristal Vadi'de Lara'yı, Mert'i de."], ["r", "Yıllar önce üç arkadaş bu zirveye çıkmıştı. İkisi yarı yolda pes etti. Üçüncüsü kupayı aldı... ve bir daha aşağı inmedi. O kupa hâlâ burada."], ["r", "O günden beri kupayı ben koruyorum. Buraya gelmeyi deneyen çok oldu, hiçbiri Kutup Hattı'nın sonunu görmedi."], ["r", "Senin buralara kadar gelişin bile bir mucize, {ad}. Hem de Murat'ın Tofaş'ı ile başlayıp..."], ["p", "Kupa için gelmedim. Sadece sonuna kadar gitmek istedim."], ["r", "Hah, işte bu cevabı bekliyordum. O zaman son bir kez konuşalım, motorlar konuşsun."], ["r", "Hazırlan {ad}... SONUN GELDİ!"]];
+const STORY_KAAN_O = [["n", "Bitiş çizgisinden sonra Kaan arabasından iniyor. Bu kez gülümsüyor."], ["r", "Hmm... Yıllardır ilk kez biri benim önüme geçti. Tamam, {ad}. Kupa senin."], ["r", "Zirvede kalmak kupayı korumak değilmiş; birinin gelip alması içinmiş. Güle güle taşı."], ["n", "🏆 Kış Festivali'ni bitirdin. Kutup Hattı artık senin adını biliyor."]];
+const STORY_KAC = [["n", "Kaçkar Dağları. Sis vadiden yükseliyor, yol buz tutmuş. Zirvenin başında parlayan bir Megane R.S."], ["r", "Uludağ'da Murat'ı, Kartalkaya'da Selin'i, Ilgaz'da Kaan'ı geçtin... Hepsi bana senin adını fısıldadı, {ad}."], ["r", "Bu dağa çıkan çok oldu. Zirveyi gören az. Benimle yarışıp sağ aşağı inen ise hiç yok."], ["p", "Ben sadece yarışmaya geldim."], ["r", "O zaman gaz kökte kalsın. Kaçkar'ın virajları kimseye acımaz. SONUN GELDİ, {ad}!"]];
+const STORY_KAC_O = [["r", "...Tamam. Bu dağ artık senin adını da bilecek, {ad}."], ["n", "Tüm rakipleri yendin. Efsanesin!"]];
+
 // Rakip aşamaları: skill 0..1 (rakibin viraj ve drift becerisi)
 const BASE = [
   { name:'Uludağ Gecesi',   driver:'Murat',  rival:'tofas_dogan_slx', skill:.34, pace:.856, seed:11, maxCurve:4.0, hairpins:0, len:2300 },
@@ -328,31 +376,31 @@ const BASE = [
   { name:'Palandöken',      driver:'Barış',  rival:'civic_eg6',       skill:.62, pace:.859, seed:37, maxCurve:5.8, hairpins:2, len:2700 },
   { name:'Ilgaz Geçidi',    driver:'Kaan',   rival:'r5_turbo',        skill:.74, pace:.943, seed:41, maxCurve:6.4, hairpins:3, len:2900 },
   { name:'Kaz Dağları',     driver:'Efe',    rival:'civic_ek9',       skill:.85, pace:.897, seed:53, maxCurve:7.0, hairpins:4, len:3100 },
-  { boss:true, name:'Zigana BOSS', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.97, pace:1.0, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
+  { boss:true, name:'Zigana BOSS', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.90, pace:.95, seed:67, maxCurve:7.6, hairpins:5, len:3300 },
   { name:'Sümela Virajları', driver:'Elif', rival:'clio_williams', skill:0.9, pace:1.065, seed:41, maxCurve:7.2, hairpins:5, len:3500 },
   { name:'Erciyes Serpantini', driver:'Ozan', rival:'fiat_131_abarth', skill:0.91, pace:1.076, seed:59, maxCurve:7.6, hairpins:6, len:3700 },
   { name:'Nemrut Geçidi', driver:'Derya', rival:'ford_focus_st', skill:0.94, pace:1.036, seed:71, maxCurve:7.9, hairpins:7, len:3900 },
-  { boss:true, name:'Kaçkar BOSS', driver:'Kaçkar Cem', rival:'megane4_rs', skill:0.98, pace:1.067, seed:89, maxCurve:8.4, hairpins:9, len:4200 }
+  { boss:true, story:STORY_KAC, outro:STORY_KAC_O, name:'Kaçkar BOSS', driver:'Kaçkar Cem', rival:'megane4_rs', skill:0.92, pace:1.0, seed:89, maxCurve:8.4, hairpins:9, len:4200 }
 ];
 // ❄ Etkinlik aşamaları: normalde sunucudaki etkinlik.json'dan gelir. Bu liste sunucu liste göndermezse kullanılır.
 const DEFAULT_EVENT = [
   { name:'Fırtına Virajı • Tur 1', driver:'Aylin', rival:'r12_gordini', skill:0.86, pace:1.02, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo', skill:0.97, pace:1.22, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo', skill:0.92, pace:1.11, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
   { name:'Buzul Geçidi • Tur 1', driver:'Tuna', rival:'r25_turbo', skill:0.92, pace:1.04, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { boss:true, name:'Buzul Geçidi • BOSS', driver:'Ayaz', rival:'civic_ek9', skill:0.98, pace:1.24, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { boss:true, name:'Buzul Geçidi • BOSS', driver:'Ayaz', rival:'civic_ek9', skill:0.92, pace:1.12, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
   { name:'Zirve Hattı • Tur 1', driver:'Berk', rival:'subaru_spec_d', skill:0.95, pace:1.06, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
-  { boss:true, name:'Zirve Hattı • BOSS', driver:'Yıldız \"Cosworth\"', rival:'subaru_cs400', skill:0.99, pace:1.15, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { boss:true, name:'Zirve Hattı • BOSS', driver:'Yıldız \"Cosworth\"', rival:'subaru_cs400', skill:0.92, pace:1.075, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
   { name:'Kristal Vadi • Tur 1', driver:'Lara', rival:'clio_williams', skill:0.95, pace:1.188, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
-  { boss:true, name:'Kristal Vadi • BOSS', driver:'Mert', rival:'fiat_131_abarth', skill:0.98, pace:1.25, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
+  { boss:true, name:'Kristal Vadi • BOSS', driver:'Mert', rival:'fiat_131_abarth', skill:0.92, pace:1.125, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
   { name:'Kutup Hattı • Tur 1', driver:'Poyraz', rival:'ford_focus_st', skill:0.96, pace:1.207, seed:257, maxCurve:8.3, hairpins:9, len:4100 },
-  { boss:true, name:'Kutup Hattı • FİNAL BOSS', driver:'Kutup Kaan', rival:'megane4_rs', skill:0.99, pace:1.235, seed:257, maxCurve:8.3, hairpins:9, len:4100 }
+  { boss:true, story:STORY_KAAN, outro:STORY_KAAN_O, name:'Kutup Hattı • FİNAL BOSS', driver:'Kutup Kaan', rival:'megane4_rs', skill:0.92, pace:1.118, seed:257, maxCurve:8.3, hairpins:9, len:4100 }
 ].map(x => Object.assign({ event:true }, x));
 let STAGES = BASE.concat(DEFAULT_EVENT);
 function rebuildStages() {
   let ev = DEFAULT_EVENT;
   if (eventInfo && Array.isArray(eventInfo.stages) && eventInfo.stages.length) {
     ev = eventInfo.stages.slice(0, 12).map((x, i) => { const d = DEFAULT_EVENT[i] || {}; return {
-      event: true, boss: (x.rival ? !!x.boss : !!d.boss),
+      event: true, boss: (x.rival ? !!x.boss : !!d.boss), story: d.story, outro: d.outro,
       name: String(x.name || d.name || 'Etkinlik').slice(0, 40), driver: String(x.driver || d.driver || 'Rakip').slice(0, 40),
       rival: CARD_BY_ID[x.rival] ? x.rival : (CARD_BY_ID[d.rival] ? d.rival : 'tofas_dogan_slx'),
       skill: clampV(Number(x.skill) || d.skill || .8, .2, 1), pace: clampV(Number(x.pace) || d.pace || 1, .6, 1.3),
@@ -1101,6 +1149,7 @@ function showResult() {
   $('resNext').classList.toggle('hidden', !(won && stageIdx+1 < STAGES.length && (STAGES[stageIdx].event ? STAGES[stageIdx+1].event : stageIdx+1 < BASE_STAGES)));
   $('result').classList.remove('hidden');
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
+  { const sst = STAGES[stageIdx]; if (won && sst && sst.outro && !(window.__tg && window.__tg.bot)) setTimeout(() => showStory(sst.outro, sst, cardImg(sst.rival), null, (sst.event ? '❄ ' : '') + sst.name.toUpperCase()), 900); }
 }
 
 /* ======================================================
@@ -1295,6 +1344,13 @@ function toMenu() {
   renderMenu();
 }
 function startRace() {
+  const st = STAGES[stageIdx];
+  if (st && st.story && !storySeen(st) && !window.__tg.bot) {
+    $('menu').classList.add('hidden'); $('result').classList.add('hidden');
+    showStory(st.story, st, cardImg(st.rival), () => { storyMark(st); startRaceReal(); }, (st.event ? '❄ ' : '') + st.name.toUpperCase());
+  } else startRaceReal();
+}
+function startRaceReal() {
   audioInit(); if (AC && AC.state === 'suspended') AC.resume();
   $('menu').classList.add('hidden'); $('result').classList.add('hidden'); $('pausePanel').classList.add('hidden');
   $('hud').classList.remove('hidden');
