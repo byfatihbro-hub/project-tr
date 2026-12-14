@@ -1421,4 +1421,366 @@
 
         function stopRecording(e) {
             e.preventDefault();
-   
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording-pulse');
+                messageInput.placeholder = "Mesajını yaz veya @etiketle...";
+                messageInput.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        micBtn.addEventListener('mousedown', startRecording);
+        micBtn.addEventListener('mouseup', stopRecording);
+        micBtn.addEventListener('mouseleave', stopRecording);
+        micBtn.addEventListener('touchstart', startRecording, {passive: false});
+        micBtn.addEventListener('touchend', stopRecording, {passive: false});
+
+        const sttBtn = document.getElementById('sttBtn');
+        let recognition = null;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'tr-TR';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            sttBtn.onclick = () => { try { recognition.start(); sttBtn.classList.add('stt-active'); messageInput.placeholder = "🗣️ Dinleniyor, konuşmaya başla..."; } catch(err) { recognition.stop(); } };
+            recognition.onresult = (event) => { const speechResult = event.results[0][0].transcript; messageInput.value = messageInput.value ? messageInput.value + " " + speechResult : speechResult; messageInput.focus(); };
+            recognition.onspeechend = () => { recognition.stop(); };
+            recognition.onerror = () => { sttBtn.classList.remove('stt-active'); messageInput.placeholder = "Mesajını yaz veya @etiketle..."; };
+            recognition.onend = () => { sttBtn.classList.remove('stt-active'); messageInput.placeholder = "Mesajını yaz veya @etiketle..."; };
+        } else {
+            sttBtn.onclick = () => { alert("Tarayıcın konuşmayı metne çevirme özelliğini desteklemiyor kanka."); };
+        }
+
+        socket.on('chat message', function(msg) {
+            allKnownUsers.add(msg.user); 
+            if(msg.avatar) knownProfiles[msg.user] = msg.avatar;
+            
+            if (msg.roomId === currentRoom) {
+                displayMessage(msg);
+                document.getElementById('headerUserCount').textContent = `${allKnownUsers.size} Üye`;
+            }
+            
+            if (msg.user !== myUsername) {
+                const isMentioned = myUsername && msg.text.includes(`@${myUsername}`);
+                const isReplied = msg.replyTo && msg.replyTo.user === myUsername;
+
+                if (isMentioned || isReplied || msg.roomId.startsWith('dm_')) {
+                    mentionSound.currentTime = 0; mentionSound.play().catch(()=>{});
+                    try { if (Notification.permission === "granted") new Notification(`Sana özel bir mesaj var!`, { body: `${msg.user}: ${msg.text}` }); } catch(e) {}
+                } else if (notificationsEnabled && msg.roomId === currentRoom) { 
+                    standardSound.currentTime = 0; standardSound.play().catch(()=>{});
+                    try { if (Notification.permission === "granted") new Notification(`Yeni mesaj: ${msg.user}`, { body: msg.text }); } catch(e) {}
+                }
+            }
+        });
+
+        socket.on('pinned_updated', (updatedMsg) => {
+            if (updatedMsg.roomId === currentRoom) {
+                const msgEl = document.getElementById('msg-' + updatedMsg._id);
+                if (updatedMsg.pinned) {
+                    pinnedMessages.set(updatedMsg._id, updatedMsg);
+                    if(msgEl) msgEl.classList.add('is-pinned');
+                } else {
+                    pinnedMessages.delete(updatedMsg._id);
+                    if(msgEl) msgEl.classList.remove('is-pinned');
+                }
+                updatePinnedBar();
+                if(!document.getElementById('pinnedMessagesOverlay').classList.contains('hidden')) { openPinnedModal(); }
+            }
+        });
+
+        socket.on('message_deleted', (msgId) => {
+            const msgEl = document.getElementById('msg-' + msgId);
+            if (msgEl) {
+                const row = msgEl.closest('.message-row');
+                if (row) row.remove();
+            }
+            if (pinnedMessages.has(msgId)) {
+                pinnedMessages.delete(msgId);
+                updatePinnedBar();
+            }
+        });
+
+        function deleteMessage(msgId) {
+            if (confirm("Bu mesajı kalıcı olarak silmek istediğine emin misin?")) {
+                socket.emit('delete_message', msgId);
+            }
+        }
+
+        function togglePin(msgId) { socket.emit('toggle_pin', msgId); }
+
+        function updatePinnedBar() {
+            const bar = document.getElementById('pinnedBar');
+            const content = document.getElementById('pinnedContent');
+            if (pinnedMessages.size > 0) {
+                bar.classList.remove('hidden');
+                if (pinnedMessages.size === 1) {
+                    const lastPinned = Array.from(pinnedMessages.values())[0];
+                    content.innerHTML = `<div style="font-weight: bold; color: #ffeb3b; font-size: 11px; margin-bottom: 2px;">📌 Sabitlenmiş Mesaj</div><div style="font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(lastPinned.user)}: ${escapeHtml(lastPinned.text)}</div>`;
+                } else {
+                    content.innerHTML = `<div style="font-weight: bold; color: #ffeb3b; font-size: 11px; margin-bottom: 2px;">📌 ${pinnedMessages.size} Sabitlenmiş Mesaj</div><div style="font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mesajları görmek ve yönetmek için tıkla</div>`;
+                }
+            } else { bar.classList.add('hidden'); }
+        }
+
+        function openPinnedModal() {
+            const list = document.getElementById('pinnedMessagesList');
+            list.innerHTML = '';
+            const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+
+            if (pinnedMessages.size === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#aaa; font-size:13px;">Sabitlenmiş mesaj yok.</p>';
+            } else {
+                const pins = Array.from(pinnedMessages.values()).reverse(); 
+                pins.forEach(msg => {
+                    const item = document.createElement('div');
+                    item.style.cssText = 'background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; border-left: 4px solid #ffeb3b;';
+                    const timeStr = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    
+                    let html = `<div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><strong style="color: #00f2fe; font-size: 12px;">${escapeHtml(msg.user)}</strong><span style="font-size: 10px; color: #aaa;">${timeStr}</span></div>`;
+                    
+                    if (msg.audioBase64) {
+                        html += `<audio controls style="max-width:100%; height:30px; margin-bottom:10px;" src="${msg.audioBase64}"></audio>`;
+                    } else {
+                        html += `<div style="font-size: 13px; color: #fff; margin-bottom: 10px; word-break: break-word;">${escapeHtml(msg.text)}</div>`;
+                    }
+                    
+                    html += `<div style="display: flex; justify-content: flex-end; gap: 8px;"><button class="aero-btn" style="padding: 4px 10px; font-size: 11px; width: auto;" onclick="closePinnedModal(); scrollToMessage('${msg._id}')">Mesaja Git</button>`;
+                    if (amIAdmin) { html += `<button style="background: rgba(255, 71, 87, 0.8); color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: bold;" onclick="togglePin('${msg._id}')">Sabiti Kaldır</button>`; }
+                    html += `</div>`;
+                    
+                    item.innerHTML = html;
+                    list.appendChild(item);
+                });
+            }
+            document.getElementById('pinnedMessagesOverlay').classList.remove('hidden');
+        }
+
+        function closePinnedModal() { document.getElementById('pinnedMessagesOverlay').classList.add('hidden'); }
+
+        function scrollToMessage(id) {
+            const el = document.getElementById('msg-' + id);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.style.background = 'rgba(255, 235, 59, 0.4)';
+                setTimeout(() => { el.style.background = ''; }, 1500);
+            }
+        }
+
+        function toggleMsgOptions(btn, event) {
+            event.stopPropagation();
+            document.querySelectorAll('.msg-options-menu').forEach(menu => { if (menu !== btn.nextElementSibling) menu.classList.remove('show-menu'); });
+            const menu = btn.nextElementSibling;
+            menu.classList.toggle('show-menu');
+        }
+
+        function displayMessage(msg) {
+            const row = document.createElement('div');
+            const isOutgoing = msg.user === myUsername;
+            row.className = `message-row ${isOutgoing ? 'outgoing' : 'incoming'}`;
+
+            const item = document.createElement('div');
+            item.className = 'message';
+            if(msg._id) item.id = 'msg-' + msg._id; 
+            if(msg.pinned) item.classList.add('is-pinned');
+            
+            let formattedText = escapeHtml(msg.text);
+            if (myUsername && msg.text.includes(`@${myUsername}`)) {
+                item.classList.add('mentioned');
+                formattedText = formattedText.replace(new RegExp(`@${myUsername}`, 'g'), `<span class="mention-tag">@${myUsername}</span>`);
+            }
+
+            let battleCardHtml = '';
+            if(msg.isBattle) {
+                battleCardHtml = `<div class="battle-card"><strong style="color:#ffeb3b;">⚡ BATTLE CHALLENGE</strong><br><span style="font-size:12px;">${formattedText}</span></div>`;
+            }
+
+            let audioHtml = '';
+            if (msg.audioBase64) {
+                audioHtml = `<br><audio controls src="${msg.audioBase64}"></audio>`;
+            }
+
+            let replyHtml = '';
+            if (msg.replyTo && msg.replyTo.text) {
+                replyHtml = `
+                    <div class="quoted-box">
+                        <div class="q-user">${escapeHtml(msg.replyTo.user)}</div>
+                        <div style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${escapeHtml(msg.replyTo.text)}</div>
+                    </div>
+                `;
+            }
+
+            const timeStr = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+            
+            const replyAction = `<button type="button" onclick="prepareReply('${escapeHtml(msg.user).replace(/'/g, "\\'")}', ${msg._id ? `'${msg._id}'` : 'null'}, '${msg.audioBase64 ? '🎙️ Sesli Mesaj' : escapeHtml(msg.text).replace(/'/g, "\\'")}')">💬 Yanıtla</button>`;
+            const pinAction = amIAdmin && msg._id ? `<button type="button" onclick="togglePin('${msg._id}')">${msg.pinned ? '📍 Sabiti Kaldır' : '📌 Sabitle'}</button>` : '';
+            const deleteAction = amIAdmin && msg._id ? `<button type="button" onclick="deleteMessage('${msg._id}')" style="color: #ff4757; font-weight: bold;">🗑️ Mesajı Sil</button>` : '';
+            
+            const optionsMenuHtml = `
+                <div class="msg-options-container">
+                    <button class="msg-options-btn" onclick="toggleMsgOptions(this, event)">⋮</button>
+                    <div class="msg-options-menu">
+                        ${replyAction}
+                        ${pinAction}
+                        ${deleteAction}
+                    </div>
+                </div>
+            `;
+
+            const userAvatar = msg.avatar || knownProfiles[msg.user];
+            let avatarHtml = '';
+            if (userAvatar) {
+                avatarHtml = `<img src="${escapeHtml(userAvatar)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">`;
+            } else {
+                avatarHtml = `<div style="width: 32px; height: 32px; border-radius: 50%; background: #00b4d8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: bold; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">${msg.user.charAt(0).toUpperCase()}</div>`;
+            }
+
+            item.innerHTML = `
+                <div style="display: flex; align-items: flex-start; gap: 8px;">
+                    ${!isOutgoing ? avatarHtml : ''}
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 15px;">
+                            <span class="username" style="margin: 0; font-weight: bold; font-size: 12px; color: #d1f8ff;">${escapeHtml(msg.user)}</span>
+                            <span class="time" style="margin: 0; font-size: 10px; opacity: 0.8; display: flex; align-items: center;">${timeStr} ${optionsMenuHtml}</span>
+                        </div>
+                        ${replyHtml}
+                        ${msg.isBattle ? battleCardHtml : `<div style="line-height: 1.4; font-size: 14px;">${formattedText} ${audioHtml}</div>`}
+                    </div>
+                    ${isOutgoing ? avatarHtml : ''}
+                </div>
+            `;
+            
+            row.appendChild(item);
+            chat.appendChild(row);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function prepareReply(user, msgId, text) {
+            currentReplyData = { user: user, text: text };
+            document.getElementById('replyingToUser').textContent = user;
+            document.getElementById('replyingToText').textContent = text;
+            document.getElementById('replyPreview').classList.remove('hidden');
+            document.getElementById('messageInput').focus();
+            document.querySelectorAll('.msg-options-menu').forEach(menu => menu.classList.remove('show-menu'));
+        }
+
+        function escapeHtml(text) { 
+            if (!text) return '';
+            return text.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); 
+        }
+    </script>
+        <div id="gizliKapi" style="position:fixed;top:0;left:0;width:34px;height:34px;z-index:99999;opacity:0;"></div>
+    <script>
+    (function () {
+        try {
+            var b = JSON.parse(localStorage.getItem('project_tr_bg') || 'null'), bg = '';
+            if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
+            else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
+            if (b && /^#[0-9a-fA-F]{3,8}$/.test(b.css || '')) bg = b.css;
+            if (bg) { var st = document.createElement('style'); st.id = 'bgStyle'; st.textContent = 'body{background:' + bg + ' !important;}'; document.head.appendChild(st); }
+        } catch (e) {}
+        var n = 0, t0 = 0, k = document.getElementById('gizliKapi');
+        if (k) k.addEventListener('click', function () {
+            var now = Date.now(); if (now - t0 > 3000) n = 0; t0 = now; n++;
+            if (n >= 5) { n = 0; location.href = '/gizli.html'; }
+        });
+    })();
+    </script>
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<style>
+#menuBtn, #menuBackdrop, #mobVol { display: none; }
+@media (max-width: 767px) {
+  .app-container { padding: 6px !important; padding-bottom: max(6px, env(safe-area-inset-bottom)) !important; gap: 0 !important; }
+
+  /* Sol menü: üstte yer kaplamak yerine ☰ ile açılan çekmece */
+  #sidebar { position: fixed !important; top: 0; left: 0; bottom: 0; width: 82%; max-width: 310px; height: 100% !important;
+             flex-direction: column !important; flex-wrap: nowrap !important; overflow-y: auto !important; overflow-x: hidden !important;
+             transform: translateX(-110%); transition: transform .25s ease; z-index: 3000 !important; border-radius: 0 16px 16px 0;
+             background: rgba(12, 22, 42, .96) !important; padding-top: max(15px, env(safe-area-inset-top)); }
+  body.menu-open #sidebar { transform: none; }
+  #sidebar .nav-item { padding: 13px 12px; font-size: 14px; flex-shrink: 0; }
+  #mobVol { display: block; padding: 8px 6px 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.12); flex-shrink: 0; }
+  #mobVol input { height: 28px; }
+  #menuBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 2999; }
+  body.menu-open #menuBackdrop { display: block; }
+  #menuBtn { display: inline-block; }
+
+  /* Üst bar */
+  .chat-header { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .chat-header > div:first-child { min-width: 0; flex: 1; gap: 8px !important; }
+  .chat-header > div:first-child > div { min-width: 0; }
+  #headerGroupIcon { width: 30px !important; height: 30px !important; flex-shrink: 0; }
+  #currentRoomTitle { font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #headerUserCount { display: none; }
+  .header-buttons { flex-shrink: 0; gap: 4px; }
+  .header-buttons > div { display: none !important; }   /* radyo sesi kaydırıcısı */
+  .action-btn { white-space: nowrap; padding: 8px 9px; font-size: 13px; }
+
+  /* Mesajlar */
+  #chat { padding: 8px; gap: 8px; margin-bottom: 6px; }
+  .message { max-width: 90%; padding: 8px 11px; }
+
+  /* Mesaj yazma satırı */
+  .input-row { gap: 5px; }
+  #messageInput { min-width: 0; font-size: 16px; padding: 0 10px; }
+  .input-row .aero-btn { flex-shrink: 0; min-height: 44px; }
+  #sttBtn { padding: 0 8px !important; font-size: 12px !important; }
+  #micBtn { padding: 0 11px !important; }
+  .input-row button[type=submit] { padding: 0 12px; font-size: 14px; }
+
+  /* Pencereler (garaj, grup, vb.) */
+  .group-info-modal { width: 94% !important; max-height: 92dvh; padding: 14px; }
+  .col-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .center-screen { width: 92%; }
+}
+</style>
+<script>
+(function () {
+  var hb = document.querySelector('.header-buttons');
+  if (!hb) return;
+  var b = document.createElement('button');
+  b.id = 'menuBtn'; b.className = 'action-btn'; b.type = 'button'; b.textContent = '☰';
+  b.onclick = function () { document.body.classList.toggle('menu-open'); };
+  hb.insertBefore(b, hb.firstChild);
+  var bd = document.createElement('div'); bd.id = 'menuBackdrop';
+  var sb = document.getElementById('sidebar');
+  if (sb && sb.parentNode) sb.parentNode.insertBefore(bd, sb); else document.body.appendChild(bd);
+  bd.onclick = function () { document.body.classList.remove('menu-open'); };
+  if (sb) sb.addEventListener('click', function (e) {
+    if (e.target.closest('.nav-item') && !e.target.closest('button')) setTimeout(function () { document.body.classList.remove('menu-open'); }, 50);
+  });
+
+  /* 📻 Telefonda müzik sesi: menüdeki kaydırıcı (iPhone'da audio.volume çalışmaz, o yüzden WebAudio ile kısılır) */
+  try {
+    var vs = document.getElementById('volumeSlider');
+    if (sb && vs && typeof bgAudio !== 'undefined') {
+      var box = document.createElement('div');
+      box.id = 'mobVol';
+      box.innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:4px">📻 Müzik sesi</div><input type="range" min="0" max="1" step="0.05" style="width:100%">';
+      var title = sb.querySelector('.sidebar-title');
+      if (title && title.nextSibling) sb.insertBefore(box, title.nextSibling); else sb.appendChild(box);
+      var r = box.querySelector('input'); r.value = vs.value;
+      var ctxA = null, gainNode = null;
+      var wire = function () {
+        if (gainNode) { if (ctxA.state === 'suspended') ctxA.resume(); return; }
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext; ctxA = new AC();
+          var src = ctxA.createMediaElementSource(bgAudio); gainNode = ctxA.createGain();
+          gainNode.gain.value = parseFloat(r.value); src.connect(gainNode); gainNode.connect(ctxA.destination); bgAudio.volume = 1;
+          if (ctxA.state === 'suspended') ctxA.resume();
+        } catch (e) { gainNode = null; }
+      };
+      var apply = function () { vs.value = r.value; if (gainNode) gainNode.gain.value = parseFloat(r.value); else bgAudio.volume = parseFloat(r.value); };
+      r.addEventListener('pointerdown', wire); r.addEventListener('touchstart', wire, { passive: true });
+      r.addEventListener('input', function () { wire(); apply(); });
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
