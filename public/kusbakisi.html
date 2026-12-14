@@ -119,15 +119,53 @@ const CARS = [
   { id:'civic_es',           name:'Honda Civic',               kmh:195, hp:110, kg:1100, grip:.96,  body:'#c8c8d0', acc:'#333' },
   { id:'r5_etech',           name:'Renault 5 E-Tech',          kmh:150, hp:150, kg:1450, grip:1.0,  body:'#e86f2a', acc:'#fff', ev:1 },
   { id:'twingo_90s',         name:'Renault Twingo',            kmh:145, hp:55,  kg:800,  grip:.90,  body:'#e24e8a', acc:'#fff' },
-  { id:'kia_carnival',       name:'Kia Carnival',              kmh:175, hp:144, kg:1900, grip:.78,  body:'#8f9aa8', acc:'#222' }
+  { id:'kia_carnival',       name:'Kia Carnival',              kmh:175, hp:144, kg:1900, grip:.78,  body:'#8f9aa8', acc:'#222' },
+  { id:'anadol_stc16', name:'Anadol STC-16', kmh:155, hp:68, kg:850, grip:.92, body:'#f2c230', acc:'#222' },
+  { id:'anadol_a1', name:'Anadol A1', kmh:130, hp:54, kg:1000, grip:.88, body:'#ececec', acc:'#6b4a2a' },
+  { id:'clio_rs', name:'Renault Clio RS', kmh:235, hp:220, kg:1204, grip:1.08, body:'#f0c020', acc:'#222' },
+  { id:'clio_v6', name:'Renault Clio V6', kmh:245, hp:255, kg:1400, grip:1.1, body:'#1f5fd0', acc:'#ddd' },
+  { id:'clio_williams', name:'Renault Clio Williams', kmh:215, hp:150, kg:981, grip:1.08, body:'#14204a', acc:'#d4b24a' },
+  { id:'dacia_1310', name:'Dacia 1310', kmh:140, hp:54, kg:920, grip:.9, body:'#9db4cf', acc:'#333' },
+  { id:'fiat_doblo', name:'Fiat Doblo', kmh:155, hp:75, kg:1300, grip:.8, body:'#4a5260', acc:'#ccc' },
+  { id:'doblo_sandstorm', name:'Fiat Doblo Sandstorm 4x4', kmh:210, hp:300, kg:1500, grip:.95, body:'#c9b23a', acc:'#222' },
+  { id:'ferrari_dino', name:'Ferrari Dino 246', kmh:235, hp:195, kg:1080, grip:1, body:'#f2f2f2', acc:'#c1272d' },
+  { id:'fiat_131', name:'Fiat 131 S1600', kmh:150, hp:75, kg:1000, grip:.92, body:'#d9822b', acc:'#222' },
+  { id:'fiat_131_abarth', name:'Fiat 131 Abarth Rally', kmh:215, hp:230, kg:1050, grip:1.06, body:'#1d5bd6', acc:'#f2f2f2' },
+  { id:'fiat_coupe', name:'Fiat Coupe 20V Turbo Plus', kmh:250, hp:220, kg:1300, grip:1.05, body:'#1b3aa8', acc:'#ddd' },
+  { id:'fiat_tempra', name:'Fiat Tempra', kmh:170, hp:86, kg:1100, grip:.93, body:'#f2f2f2', acc:'#444' },
+  { id:'ford_escort_mk1', name:'Ford Escort Mk1', kmh:135, hp:57, kg:800, grip:.92, body:'#b25a32', acc:'#222' },
+  { id:'ford_escort_rs', name:'Ford Escort RS Cosworth', kmh:230, hp:227, kg:1275, grip:1.12, body:'#1a2a8c', acc:'#ddd' },
+  { id:'ford_focus_st', name:'Ford Focus ST', kmh:248, hp:250, kg:1400, grip:1.06, body:'#f2b800', acc:'#222' },
+  { id:'ford_sierra_rs', name:'Ford Sierra RS Cosworth', kmh:235, hp:204, kg:1200, grip:1, body:'#f2f2f2', acc:'#222' },
+  { id:'ford_taunus', name:'Ford Taunus', kmh:150, hp:72, kg:1050, grip:.9, body:'#b9c2cc', acc:'#333' },
+  { id:'honda_crv_2015', name:'Honda CR-V (2015)', kmh:190, hp:160, kg:1560, grip:.86, body:'#f2f2f2', acc:'#333' },
+  { id:'leyland_mini', name:'Leyland Mini 1000', kmh:120, hp:39, kg:640, grip:1, body:'#c9d65a', acc:'#222' },
+  { id:'megane4_rs', name:'Renault Megane 4 R.S.', kmh:255, hp:280, kg:1430, grip:1.1, body:'#f2c020', acc:'#222' },
+  { id:'megane2_rs', name:'Renault Megane 2 R.S.', kmh:236, hp:225, kg:1230, grip:1.06, body:'#d02027', acc:'#222' },
+  { id:'renault_sport_rs01', name:'Renault Sport R.S. 01', kmh:300, hp:550, kg:1100, grip:1.16, body:'#f2d020', acc:'#222' },
+  { id:'honda_crv_2002', name:'Honda CR-V (2002)', kmh:180, hp:150, kg:1400, grip:.86, body:'#b9bcc2', acc:'#333' },
+  { id:'bmw_e46_coupe', name:'BMW E46 Coupe', kmh:250, hp:231, kg:1450, grip:1.04, body:'#4a9ad8', acc:'#ddd' },
+  { id:'ferrari_f40', name:'Ferrari F40', kmh:324, hp:478, kg:1250, grip:1.1, body:'#d4202a', acc:'#fff' },
+  { id:'fiat_131_abarth_kirmizi', name:'Fiat 131 Abarth Rally (Kırmızı)', kmh:190, hp:140, kg:1050, grip:1.02, body:'#d4301f', acc:'#222' },
+  { id:'golf_r', name:'Volkswagen Golf R', kmh:250, hp:320, kg:1550, grip:1.12, body:'#1d4fd6', acc:'#ddd' },
+  { id:'honda_civic_eg', name:'Honda Civic EG', kmh:210, hp:160, kg:1060, grip:1.05, body:'#8a1c3a', acc:'#ddd' },
+  { id:'honda_hrv', name:'Honda HR-V', kmh:185, hp:130, kg:1300, grip:.86, body:'#c43a3a', acc:'#333' },
+  { id:'hyundai_i20n', name:'Hyundai i20 N', kmh:230, hp:204, kg:1190, grip:1.06, body:'#5a8de8', acc:'#222' },
+  { id:'koenigsegg_agera_r', name:'Koenigsegg Agera R', kmh:418, hp:1140, kg:1435, grip:1.14, body:'#e8e8ee', acc:'#222' },
+  { id:'bmw_m3_e36', name:'BMW M3 E36 Coupe', kmh:250, hp:321, kg:1460, grip:1.06, body:'#8a8f98', acc:'#222' },
+  { id:'mercedes_amg_gt63', name:'Mercedes-AMG GT 63', kmh:315, hp:585, kg:1950, grip:1.08, body:'#c9ccd4', acc:'#222' },
+  { id:'mazda_rx7_fd', name:'Mazda RX-7 FD', kmh:250, hp:280, kg:1280, grip:1.12, body:'#f2d020', acc:'#222' },
+  { id:'tofas_murat_131', name:'Tofaş Murat 131', kmh:160, hp:85, kg:950, grip:.92, body:'#7c8a9c', acc:'#333' },
+  { id:'toyota_gr_yaris', name:'Toyota GR Yaris', kmh:230, hp:280, kg:1280, grip:1.16, body:'#f2f2f2', acc:'#d9232b' }
 ];
+const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris"};
 const CAR_BY_ID = { starter: STARTER }; CARS.forEach(c => CAR_BY_ID[c.id] = c);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const wrap = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
 const PX = 4;                       // 1 km/h = 4 piksel/sn
 let MODS = {};
 function carPhys(c, isPlayer) {
-  let accelT = clamp((9.0 - 0.0205 * (c.hp / (c.kg/1000))) * (c.ev ? .85 : 1), 3.8, 8) * 0.8, max = c.kmh * PX, grip = c.grip;
+  let accelT = clamp((9.0 - 0.0205 * (c.hp / (c.kg/1000))) * (c.ev ? .85 : 1), 3.8, 8) * 0.8, max = Math.min(c.kmh, 280) * PX, grip = c.grip;
   const m = isPlayer ? (MODS[c.id] || {}) : {};            // 🔧 Modifiye: sadece oyuncuya
   max *= 1 + .03*(m.engine|0); grip *= 1 + .04*(m.tires|0); accelT = Math.max(2.4, accelT * (1 - .06*(m.turbo|0)));
   return { max, accelT, grip };
@@ -155,7 +193,11 @@ const STAGES = [
   { name:'Karanlıkdere',      driver:'Barış', rival:'civic_eg6',      skill:.74, pace:.96, seed:37, len:38000, maxK:.0034, hairpins:5, theme:'gece',  desc:'Gece yarısı, sadece farların aydınlattığı dar kıvrımlar.' },
   { name:'Abant Sisi',        driver:'Kaan',  rival:'r5_turbo',       skill:.82, pace:.98, seed:41, len:40000, maxK:.0037, hairpins:6, theme:'sis',   desc:'Yoğun sis, uzun virajlar ve sert dönüşler.' },
   { boss:true, name:'Bolu Dağı Touge', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.90, pace:1.0, theme:'orman', pts:BOLU_PTS, scale:13, smooth:120, map:'/kus_bolu.jpg',
-    desc:'Düzce (Kaynaşlı) → Bolu (Yumrukaya). D-100 Bolu Dağı geçidinden esinlenen final yolu: uzun tırmanış, Karanlıkdere ve Sarıdere serpantinleri, zirve virajı ve sert iniş. 22 firkete!' }
+    desc:'Düzce (Kaynaşlı) → Bolu (Yumrukaya). D-100 Bolu Dağı geçidinden esinlenen final yolu: uzun tırmanış, Karanlıkdere ve Sarıdere serpantinleri, zirve virajı ve sert iniş. 22 firkete!' },
+  { name:'Yedigöller Serpantini', driver:'Ayşe', rival:'clio_williams', skill:0.86, pace:1.079, seed:17, len:42000, maxK:0.0038, hairpins:7, theme:'orman', desc:'Yedigöller\'in dar ve nemli orman yolu. Art arda kıvrımlar.' },
+  { name:'Aladağ Gecesi', driver:'Burak', rival:'fiat_131_abarth', skill:0.9, pace:1.116, seed:29, len:44000, maxK:0.004, hairpins:8, theme:'gece', desc:'Ay ışığında, kayalık yamaçlara bakan uzun gece etabı.' },
+  { name:'Mudurnu Sisi', driver:'Zeynep', rival:'ford_focus_st', skill:0.93, pace:1.0, seed:43, len:46000, maxK:0.0041, hairpins:9, theme:'sis', desc:'Dipte kaybolan yol, sisin içinden sert firketeler.' },
+  { boss:true, name:'Köroğlu Zirvesi Touge', driver:'Kaan \"Zirve\"', rival:'megane4_rs', skill:0.97, pace:1.012, seed:61, len:48000, maxK:0.0043, hairpins:10, theme:'alaca', desc:'Final: Köroğlu Dağları\'nın zirvesine çıkan, 10 firketeli son boss yolu.' }
 ];
 const ROAD_HW = 100, STEP = 24;
 
@@ -672,7 +714,7 @@ function setMuted(m) { muted = m; try { localStorage.setItem('project_tr_kus_mut
 /* ======================================================
    MENÜ
    ====================================================== */
-function thumb(c) { if (c.id === 'starter') return '<div class="ph">🚗</div>'; return '<img src="/cars/' + c.id + '.webp" alt="" onerror="this.outerHTML=\'<div class=ph>🚗</div>\'">'; }
+function thumb(c) { if (c.id === 'starter') return '<div class="ph">🚗</div>'; return '<img src="/cars/' + encodeURIComponent(CAR_FILES[c.id] || c.id) + '.webp" alt="" onerror="this.outerHTML=\'<div class=ph>🚗</div>\'">'; }
 function renderMenu() {
   $('stageRow').innerHTML = '';
   STAGES.forEach((st, i) => {
