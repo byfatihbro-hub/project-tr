@@ -384,16 +384,16 @@ const BASE = [
 ];
 // ❄ Etkinlik aşamaları: normalde sunucudaki etkinlik.json'dan gelir. Bu liste sunucu liste göndermezse kullanılır.
 const DEFAULT_EVENT = [
-  { name:'Fırtına Virajı • Tur 1', driver:'Aylin', rival:'r12_gordini', skill:0.86, pace:1.02, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo', skill:0.92, pace:1.11, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
-  { name:'Buzul Geçidi • Tur 1', driver:'Tuna', rival:'r25_turbo', skill:0.92, pace:1.04, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { boss:true, name:'Buzul Geçidi • BOSS', driver:'Ayaz', rival:'civic_ek9', skill:0.92, pace:1.12, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
-  { name:'Zirve Hattı • Tur 1', driver:'Berk', rival:'subaru_spec_d', skill:0.95, pace:1.06, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
-  { boss:true, name:'Zirve Hattı • BOSS', driver:'Yıldız \"Cosworth\"', rival:'subaru_cs400', skill:0.92, pace:1.075, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
-  { name:'Kristal Vadi • Tur 1', driver:'Lara', rival:'clio_williams', skill:0.95, pace:1.188, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
-  { boss:true, name:'Kristal Vadi • BOSS', driver:'Mert', rival:'fiat_131_abarth', skill:0.92, pace:1.125, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
-  { name:'Kutup Hattı • Tur 1', driver:'Poyraz', rival:'ford_focus_st', skill:0.96, pace:1.207, seed:257, maxCurve:8.3, hairpins:9, len:4100 },
-  { boss:true, story:STORY_KAAN, outro:STORY_KAAN_O, name:'Kutup Hattı • FİNAL BOSS', driver:'Kutup Kaan', rival:'megane4_rs', skill:0.92, pace:1.118, seed:257, maxCurve:8.3, hairpins:9, len:4100 }
+  { name:'Fırtına Virajı • Tur 1', driver:'Aylin', rival:'r12_gordini', skill:0.86, pace:1.0, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { boss:true, name:'Fırtına Virajı • BOSS', driver:'Deniz', rival:'r21_turbo', skill:0.85, pace:1.0, seed:101, maxCurve:7.4, hairpins:6, len:3400 },
+  { name:'Buzul Geçidi • Tur 1', driver:'Tuna', rival:'r25_turbo', skill:0.92, pace:1.0, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { boss:true, name:'Buzul Geçidi • BOSS', driver:'Ayaz', rival:'civic_ek9', skill:0.85, pace:1.0, seed:137, maxCurve:7.8, hairpins:7, len:3600 },
+  { name:'Zirve Hattı • Tur 1', driver:'Berk', rival:'subaru_spec_d', skill:0.95, pace:1.0, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { boss:true, name:'Zirve Hattı • BOSS', driver:'Yıldız \"Cosworth\"', rival:'subaru_cs400', skill:0.85, pace:1.0, seed:173, maxCurve:8.0, hairpins:8, len:3800 },
+  { name:'Kristal Vadi • Tur 1', driver:'Lara', rival:'clio_williams', skill:0.95, pace:1.0, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
+  { boss:true, name:'Kristal Vadi • BOSS', driver:'Mert', rival:'fiat_131_abarth', skill:0.85, pace:1.0, seed:211, maxCurve:8.1, hairpins:8, len:3900 },
+  { name:'Kutup Hattı • Tur 1', driver:'Poyraz', rival:'ford_focus_st', skill:0.96, pace:1.0, seed:257, maxCurve:8.3, hairpins:9, len:4100 },
+  { boss:true, story:STORY_KAAN, outro:STORY_KAAN_O, name:'Kutup Hattı • FİNAL BOSS', driver:'Kutup Kaan', rival:'megane4_rs', skill:0.85, pace:1.0, seed:257, maxCurve:8.3, hairpins:9, len:4100 }
 ].map(x => Object.assign({ event:true }, x));
 let STAGES = BASE.concat(DEFAULT_EVENT);
 function rebuildStages() {
@@ -403,7 +403,7 @@ function rebuildStages() {
       event: true, boss: (x.rival ? !!x.boss : !!d.boss), story: d.story, outro: d.outro,
       name: String(x.name || d.name || 'Etkinlik').slice(0, 40), driver: String(x.driver || d.driver || 'Rakip').slice(0, 40),
       rival: CARD_BY_ID[x.rival] ? x.rival : (CARD_BY_ID[d.rival] ? d.rival : 'tofas_dogan_slx'),
-      skill: clampV(Number(x.skill) || d.skill || .8, .2, 1), pace: clampV(Number(x.pace) || d.pace || 1, .6, 1.3),
+      skill: clampV(Number(x.skill) || d.skill || .8, .2, 1), pace: clampV(Number(x.pace) || d.pace || 1, .6, 1.0),
       seed: Math.floor(clampV(Number(x.seed) || d.seed || 101, 1, 99999)), maxCurve: clampV(Number(x.maxCurve) || d.maxCurve || 7, 3, 9),
       hairpins: Math.floor(clampV(Number(x.hairpins) || d.hairpins || 5, 0, 12)), len: Math.floor(clampV(Number(x.len) || d.len || 3400, 1500, 5000))
     }; });
@@ -695,12 +695,12 @@ function updateRival(dt) {
     Rv.turboCd -= dt;
     if (Rv.turbo > 0) Rv.turbo -= dt;
     else if (Rv.turboCd <= 0 && Math.abs(P.z - Rv.z) < 4500) { Rv.turbo = 3.0; Rv.turboCd = 5 + Math.random()*3; toast('⚠ BOSS TURBO!'); sfx('boost'); }
-    if (Rv.turbo > 0) targetSp *= 1.10;
+    if (Rv.turbo > 0) targetSp *= 1.04;
   }
   // hafif lastik bandı
   const gap = P.z - Rv.z;
   if (state === 'race') {
-    if (Rv.boss) { if (gap > 300) targetSp *= 1 + Math.min(.18, (gap-300)/8000); }   // boss: kaçmana izin vermez
+    if (Rv.boss) { if (gap > 300) targetSp *= 1 + Math.min(.05, (gap-300)/8000); }   // boss: kaçmana izin vermez
     else if (gap > 1500) targetSp *= 1 + Math.min(.07, (gap-1500)/40000);
     if (gap < -1500) targetSp *= 1 - Math.min(.05, (-gap-1500)/50000);
   }
