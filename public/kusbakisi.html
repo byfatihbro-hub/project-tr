@@ -187,17 +187,19 @@ const BOLU_PTS = [[205,1240],[250,1180],[320,1125],[400,1090],[440,1060],[445,10
 [438,885],[468,820],[500,790],[540,820],[560,890],[585,940],[625,890],[645,810],[685,772],[722,810],[740,885],[770,940],[805,885],[828,790],
 [850,700],[900,632],[955,612],[1012,650],[1070,740],[1125,830],[1155,895],[1170,955],[1205,935],[1198,870],[1218,790],[1258,725],[1305,715],[1348,740],
 [1392,752],[1420,700],[1425,645],[1455,650],[1492,655],[1480,598],[1445,568],[1470,548],[1520,585],[1565,555],[1625,520],[1700,490],[1765,445],[1815,395]];
+const STORY_KUS = [["n", "Köroğlu Zirvesi. Gece çökerken yol kıvrıla kıvrıla bulutların arasına karışıyor."], ["r", "Yedigöller'den Mudurnu'ya kadar izini sürdüm, {ad}. Sonunda zirvedeyiz."], ["r", "Bu yolu zor yapan viraj sayısı değil. Tek hata, tek şans. Burada kimse ikinci tur atmaz."], ["r", "Buralara kadar gelmen bile bir mucize. Ama yolun sonu burası... SONUN GELDİ, {ad}!"]];
+const STORY_KUS_O = [["r", "Zirve senin, {ad}. Kuşbakışı bile seni takip edemez artık."], ["n", "🏔️ Köroğlu Zirvesi'ni fethettin!"]];
 const STAGES = [
   { name:'Kaynaşlı Rampası', driver:'Murat', rival:'tofas_dogan_slx', skill:.55, pace:.92, seed:11, len:34000, maxK:.0026, hairpins:3, theme:'gun',   desc:'Düz ve akıcı bir ısınma yolu. Gündüz, kar yağışı.' },
   { name:'Sarıdere Virajları', driver:'Selin', rival:'r19_europa',   skill:.65, pace:.94, seed:23, len:36000, maxK:.0030, hairpins:4, theme:'alaca', desc:'Gün batımında art arda S virajları.' },
   { name:'Karanlıkdere',      driver:'Barış', rival:'civic_eg6',      skill:.74, pace:.96, seed:37, len:38000, maxK:.0034, hairpins:5, theme:'gece',  desc:'Gece yarısı, sadece farların aydınlattığı dar kıvrımlar.' },
   { name:'Abant Sisi',        driver:'Kaan',  rival:'r5_turbo',       skill:.82, pace:.98, seed:41, len:40000, maxK:.0037, hairpins:6, theme:'sis',   desc:'Yoğun sis, uzun virajlar ve sert dönüşler.' },
-  { boss:true, name:'Bolu Dağı Touge', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.90, pace:1.0, theme:'orman', pts:BOLU_PTS, scale:13, smooth:120, map:'/kus_bolu.jpg',
+  { boss:true, name:'Bolu Dağı Touge', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.84, pace:.95, theme:'orman', pts:BOLU_PTS, scale:13, smooth:120, map:'/kus_bolu.jpg',
     desc:'Düzce (Kaynaşlı) → Bolu (Yumrukaya). D-100 Bolu Dağı geçidinden esinlenen final yolu: uzun tırmanış, Karanlıkdere ve Sarıdere serpantinleri, zirve virajı ve sert iniş. 22 firkete!' },
   { name:'Yedigöller Serpantini', driver:'Ayşe', rival:'clio_williams', skill:0.86, pace:1.079, seed:17, len:42000, maxK:0.0038, hairpins:7, theme:'orman', desc:'Yedigöller\'in dar ve nemli orman yolu. Art arda kıvrımlar.' },
   { name:'Aladağ Gecesi', driver:'Burak', rival:'fiat_131_abarth', skill:0.9, pace:1.116, seed:29, len:44000, maxK:0.004, hairpins:8, theme:'gece', desc:'Ay ışığında, kayalık yamaçlara bakan uzun gece etabı.' },
   { name:'Mudurnu Sisi', driver:'Zeynep', rival:'ford_focus_st', skill:0.93, pace:1.0, seed:43, len:46000, maxK:0.0041, hairpins:9, theme:'sis', desc:'Dipte kaybolan yol, sisin içinden sert firketeler.' },
-  { boss:true, name:'Köroğlu Zirvesi Touge', driver:'Kaan \"Zirve\"', rival:'megane4_rs', skill:0.97, pace:1.012, seed:61, len:48000, maxK:0.0043, hairpins:10, theme:'alaca', desc:'Final: Köroğlu Dağları\'nın zirvesine çıkan, 10 firketeli son boss yolu.' }
+  { boss:true, story:STORY_KUS, outro:STORY_KUS_O, name:'Köroğlu Zirvesi Touge', driver:'Hakan \"Zirve\"', rival:'megane4_rs', skill:0.88, pace:0.95, seed:61, len:48000, maxK:0.0043, hairpins:10, theme:'alaca', desc:'Final: Köroğlu Dağları\'nın zirvesine çıkan, 10 firketeli son boss yolu.' }
 ];
 const ROAD_HW = 100, STEP = 24;
 
@@ -416,7 +418,58 @@ function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWi
 addEventListener('resize', resize); resize();
 let toastT = 0; function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1100); }
 
+
+/* ======================================================
+   📖 HİKAYE / DİYALOG (son bölümler)  — satırlar: ['r' rakip | 'p' sen | 'n' anlatıcı, 'metin']  ({ad} = senin adın)
+   ====================================================== */
+function showStory(lines, st, imgUrl, done, sceneLabel) {
+  try {
+    const nm = (user || 'Sürücü');
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(ellipse at 50% 30%,rgba(40,70,120,.55),rgba(3,6,16,.94));font-family:inherit;color:#fff;user-select:none;-webkit-user-select:none;';
+    ov.innerHTML = '<div style="position:absolute;top:12px;left:0;right:0;text-align:center;font-weight:800;letter-spacing:2px;font-size:13px;color:#9cd6ff">' + (sceneLabel || '') + '</div>' +
+      '<button id="stSkip" style="position:absolute;top:10px;right:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Atla ⏭</button>' +
+      '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding:44px 12px 8px;min-height:0">' +
+        '<img id="stImg" src="' + imgUrl + '" style="max-height:100%;max-width:60vw;object-fit:contain;border-radius:12px;box-shadow:0 0 40px rgba(120,180,255,.35);transition:opacity .3s,transform .3s" onerror="this.style.display=\'none\'"></div>' +
+      '<div id="stBox" style="margin:0 auto 14px;width:min(94vw,760px);background:rgba(10,16,32,.92);border:2px solid #4facfe;border-radius:14px;padding:12px 16px 10px;cursor:pointer;box-shadow:0 6px 30px rgba(0,0,0,.6)">' +
+        '<div id="stWho" style="font-weight:900;color:#ffd23c;margin-bottom:4px;font-size:15px"></div>' +
+        '<div id="stTxt" style="font-size:16px;line-height:1.45;min-height:70px"></div>' +
+        '<div id="stHint" style="text-align:right;font-size:12px;color:#9cd6ff;margin-top:2px">Devam ▶</div></div>';
+    document.body.appendChild(ov);
+    let i = -1, typing = false, tmr = 0, full = '';
+    const $s = id => ov.querySelector('#' + id);
+    function close() { clearInterval(tmr); document.removeEventListener('keydown', onKey, true); ov.remove(); try { done && done(); } catch (e) {} }
+    function show(k) {
+      const L = lines[k], who = L[0], txt = String(L[1]).replace(/\{ad\}/g, nm);
+      $s('stWho').textContent = who === 'r' ? st.driver : who === 'p' ? nm : '';
+      $s('stWho').style.color = who === 'r' ? '#ff6b7a' : who === 'p' ? '#6bffa8' : '#ffd23c';
+      $s('stTxt').style.fontStyle = who === 'n' ? 'italic' : 'normal';
+      $s('stImg').style.opacity = who === 'p' ? '.35' : '1'; $s('stImg').style.transform = who === 'r' ? 'scale(1.04)' : 'scale(1)';
+      $s('stHint').textContent = k === lines.length - 1 ? 'Başla ▶' : 'Devam ▶';
+      full = txt; $s('stTxt').textContent = ''; typing = true; let c = 0; clearInterval(tmr);
+      tmr = setInterval(() => { c += 1; $s('stTxt').textContent = full.slice(0, c); if (c >= full.length) { typing = false; clearInterval(tmr); } }, 24);
+    }
+    function next() { if (typing) { clearInterval(tmr); $s('stTxt').textContent = full; typing = false; return; } i++; if (i >= lines.length) close(); else show(i); }
+    function onKey(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } else if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    $s('stBox').addEventListener('click', next); $s('stImg').addEventListener('click', next);
+    $s('stSkip').addEventListener('click', e => { e.stopPropagation(); close(); });
+    document.addEventListener('keydown', onKey, true);
+    next();
+  } catch (e) { try { done && done(); } catch (e2) {} }
+}
+const storySeenKey = st => 'project_tr_story_v1_' + (user || '') + '_' + st.name;
+const storySeen = st => { try { return !!localStorage.getItem(storySeenKey(st)); } catch (e) { return true; } };
+const storyMark = st => { try { localStorage.setItem(storySeenKey(st), '1'); } catch (e) {} };
+
+const carImgUrl = id => '/cars/' + encodeURIComponent(CAR_FILES[id] || id) + '.webp';
 function startRace(si, carId) {
+  const st0 = STAGES[si];
+  if (st0 && st0.story && !storySeen(st0) && !botOn) {
+    ['menu','res','pauseOv'].forEach(id => $(id).classList.add('hidden'));
+    showStory(st0.story, st0, carImgUrl(st0.rival), () => { storyMark(st0); startRaceReal(si, carId); }, '🏔️ ' + st0.name.toUpperCase());
+  } else startRaceReal(si, carId);
+}
+function startRaceReal(si, carId) {
   stIdx = si; const st = STAGES[si]; TR = buildTrack(st);
   const mine = CAR_BY_ID[carId] || STARTER, rc = CAR_BY_ID[st.rival];
   me = mkCar(mine, 3, -30, false); rv = mkCar(rc, 3, 30, true);
@@ -519,6 +572,7 @@ function endRace() {
   $('resS').textContent = base;
   $('resNext').classList.toggle('hidden', !(won && stIdx < STAGES.length - 1));
   $('res').classList.remove('hidden'); engineSet(0, false); musicStop(); sfx(won ? 'win' : 'lose');
+  if (won && st.outro && !botOn) setTimeout(() => showStory(st.outro, st, carImgUrl(st.rival), null, '🏔️ ' + st.name.toUpperCase()), 900);
   if (won && (!botOn || window.__forceSrv)) {
     $('resS').textContent = base + ' • puan hesaplanıyor...';
     serverFinish(stIdx, true).then(r => {
