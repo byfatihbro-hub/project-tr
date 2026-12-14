@@ -1090,12 +1090,13 @@
         
         function claimAdmin() {
             const pin = document.getElementById('adminPinInput').value.trim();
-            if (pin === "1992") {
-                socket.emit('claim_admin', pin);
-                alert("Tebrikler kanka, artık Yöneticisin!");
-                document.getElementById('adminPinInput').value = '';
-                setTimeout(openGroupInfo, 300);
-            } else { alert("Hatalı yönetici şifresi kanka!"); }
+            if (!pin) { alert("Şifreyi yazmadın kanka!"); return; }
+            socket.emit('claim_admin', pin);                       // şifreyi sunucu kontrol eder (Render'daki ADMIN_PIN)
+            document.getElementById('adminPinInput').value = '';
+            setTimeout(() => {
+                if (currentGroupSettings.admins.includes(myUsername)) { alert("Tebrikler kanka, artık Yöneticisin!"); openGroupInfo(); }
+                else alert("Hatalı yönetici şifresi kanka! (Render'daki ADMIN_PIN ile aynı olmalı)");
+            }, 900);
         }
 
         function makeAdmin(targetUser) { if(confirm(`${targetUser} adlı kişiyi Yönetici yapmak istiyor musun?`)) socket.emit('make_admin', targetUser); }
