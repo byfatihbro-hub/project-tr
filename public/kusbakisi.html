@@ -79,6 +79,7 @@
     <h3>2) Arabanı seç</h3><div class="row" id="carRow"></div>
     <div id="statLine" class="sub" style="margin-top:8px"></div>
     <button class="btn" id="startBtn">🏁 YARIŞA BAŞLA</button>
+    <button class="btn alt" id="freeBtn">🏔️ BOLU DAĞI • SERBEST GEZİNTİ (ücretsiz)</button>
   </div>
 </div>
 
@@ -237,8 +238,8 @@ const STAGES = [
   { name:'Sarıdere Virajları', driver:'Selin', rival:'r19_europa',   skill:.65, pace:.94, seed:23, len:36000, maxK:.0030, hairpins:4, theme:'alaca', desc:'Gün batımında art arda S virajları.' },
   { name:'Karanlıkdere',      driver:'Barış', rival:'civic_eg6',      skill:.74, pace:.96, seed:37, len:38000, maxK:.0034, hairpins:5, theme:'gece',  desc:'Gece yarısı, sadece farların aydınlattığı dar kıvrımlar.' },
   { name:'Abant Sisi',        driver:'Kaan',  rival:'r5_turbo',       skill:.82, pace:.98, seed:41, len:40000, maxK:.0037, hairpins:6, theme:'sis',   desc:'Yoğun sis, uzun virajlar ve sert dönüşler.' },
-  { boss:true, name:'Bolu Dağı Touge', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.84, pace:.95, theme:'orman', pts:BOLU_PTS, scale:13, smooth:120, map:'/kus_bolu.jpg',
-    desc:'Düzce (Kaynaşlı) → Bolu (Yumrukaya). D-100 Bolu Dağı geçidinden esinlenen final yolu: uzun tırmanış, Karanlıkdere ve Sarıdere serpantinleri, zirve virajı ve sert iniş. 22 firkete!' },
+  { boss:true, name:'Bolu Dağı Touge', driver:'Cem "Spec D"', rival:'subaru_spec_d', skill:.84, pace:.95, theme:'orman', pts:BOLU_PTS, scale:17, smooth:130, cliff:true, map:'/kus_bolu.jpg',
+    desc:'Düzce (Kaynaşlı) → Bolu (Yumrukaya). D-100 Bolu Dağı geçidinden esinlenen final yolu: uzun tırmanış, Karanlıkdere ve Sarıdere serpantinleri, zirve virajı ve sert iniş. 22 firkete! Bir yanda dağ duvarı, diğer yanda uçurum.' },
   { name:'Yedigöller Serpantini', driver:'Ayşe', rival:'clio_williams', skill:0.86, pace:1.079, seed:17, len:42000, maxK:0.0038, hairpins:7, theme:'orman', desc:'Yedigöller\'in dar ve nemli orman yolu. Art arda kıvrımlar.' },
   { name:'Aladağ Gecesi', driver:'Burak', rival:'fiat_131_abarth', skill:0.9, pace:1.116, seed:29, len:44000, maxK:0.004, hairpins:8, theme:'gece', desc:'Ay ışığında, kayalık yamaçlara bakan uzun gece etabı.' },
   { name:'Mudurnu Sisi', driver:'Zeynep', rival:'ford_focus_st', skill:0.93, pace:1.0, seed:43, len:46000, maxK:0.0041, hairpins:9, theme:'sis', desc:'Dipte kaybolan yol, sisin içinden sert firketeler.' },
@@ -355,6 +356,7 @@ function buildTrack(st) {
   for (let i = 0; i < P.length; i += 2) for (let t = 0; t < 3; t++) {
     const p = P[i], side = r2() < .5 ? -1 : 1, nx = Math.cos(p.h + Math.PI/2), ny = Math.sin(p.h + Math.PI/2), d = ROAD_HW + 60 + r2()*620, rad = 16 + r2()*26;
     const tx = p.x + nx*d*side, ty = p.y + ny*d*side;
+    if (st.cliff && ((side > 0 && d < ROAD_HW + 22 + 420) || (side < 0 && d < ROAD_HW + 22 + 190))) continue;   // uçurum / kaya şeridi
     if (!nearRoad(tx, ty, rad)) trees.push({ i, x: tx, y: ty, r: rad });
   }
   return { P, k, L, R: R2, trees, n };
@@ -363,7 +365,7 @@ function buildTrack(st) {
 /* ======================================================
    ARABA FİZİĞİ
    ====================================================== */
-let TR, me, rv, state = 'menu', raceT = 0, countT = 0, stIdx = 0, camA = 0, camX = 0, camY = 0, zoom = .8, skids = [], sparks = [], snow = [];
+let freeMode = false, TR, me, rv, state = 'menu', raceT = 0, countT = 0, stIdx = 0, camA = 0, camX = 0, camY = 0, zoom = .8, skids = [], sparks = [], snow = [];
 const keys = {}, touch = { L:false, R:false, B:false, D:false };
 function mkCar(card, idx, lat, isAI) {
   const ph = carPhys(card, !isAI), p = TR.P[idx], nx = Math.cos(p.h + Math.PI/2), ny = Math.sin(p.h + Math.PI/2);
@@ -513,6 +515,7 @@ function startRace(si, carId) {
   } else startRaceReal(si, carId);
 }
 function startRaceReal(si, carId) {
+  freeMode = false;
   stIdx = si; const st = STAGES[si]; TR = buildTrack(st);
   const mine = CAR_BY_ID[carId] || STARTER, rc = CAR_BY_ID[st.rival];
   me = mkCar(mine, 3, -30, false); rv = mkCar(rc, 3, 30, true);
@@ -524,6 +527,23 @@ function startRaceReal(si, carId) {
   ['menu','res','pauseOv'].forEach(id => $(id).classList.add('hidden'));
   $('hStage').textContent = (st.boss ? '👑 ' : '') + st.name.toUpperCase() + ' • ' + st.driver;
   audioInit(); musicStart(st.theme || 'gun');
+}
+function startFree(carId) {          // 🏔️ Bolu Dağı serbest gezinti: ücretsiz, rakipsiz, puan yok
+  freeMode = true; stIdx = STAGES.findIndex(s => s.cliff); if (stIdx < 0) stIdx = 4;
+  const st = STAGES[stIdx]; TR = buildTrack(st);
+  const mine = CAR_BY_ID[carId] || STARTER;
+  me = mkCar(mine, 3, 0, false); rv = mkCar(mine, 3, 0, true); rv.idx = 0;
+  raceT = 0; countT = 0; skids = []; sparks = []; camA = me.a; camX = me.x; camY = me.y; shake = 0;
+  snow = []; for (let i = 0; i < 90; i++) snow.push({ x: Math.random(), y: Math.random(), r: Math.random() });
+  state = 'race'; me.stuckT = rv.stuckT = 0; $('count').textContent = '';
+  ['menu','res','pauseOv'].forEach(id => $(id).classList.add('hidden'));
+  $('hStage').textContent = '🏔️ BOLU DAĞI • SERBEST GEZİNTİ';
+  audioInit(); musicStart(st.theme || 'orman'); toast('Serbest gezinti: puan yok, keyfine bak! 🏔️');
+}
+function wrapFree() {                  // yolun sonuna gelince başa sar
+  const p = TR.P[16]; const sp = Math.hypot(me.vx, me.vy);
+  me.x = p.x; me.y = p.y; me.a = p.h; me.vx = Math.cos(p.h) * sp; me.vy = Math.sin(p.h) * sp; me.idx = 16;
+  camA = p.h; camX = p.x; camY = p.y; skids = [];
 }
 function inputOf() {
   const L = keys.ArrowLeft || keys.a || touch.L, R = keys.ArrowRight || keys.d || touch.R;
@@ -560,6 +580,7 @@ function update(dt) {
   if (!botOn && (keys.r || keys.R) && state === 'race' && !me.rHeld) { me.rHeld = true; respawn(me); toast('↺ Yola geri koyuldu'); }
   if (!(keys.r || keys.R)) me.rHeld = false;
   stepCar(me, dt, inp); stuckCheck(me, dt, true);
+  if (freeMode) { if (me.idx >= TR.n - 20) wrapFree(); } else {
   // rakip
   let ri = aiInput(rv, .62 + .38 * st.skill, 0);
   if (rv.boss && state === 'race') {   // boss: turbo + öndeyse yolu kapatır
@@ -589,6 +610,7 @@ function update(dt) {
   if (rv.idx >= end && rv.finished < 0) rv.finished = raceT;
   if (state === 'race' && (me.finished >= 0 || rv.finished >= 0)) { state = 'finish'; finishAt = 0; }
   if (state === 'finish') { finishAt += dt; if (finishAt > 1.6) endRace(); }
+  }
   // kamera
   const sp = Math.hypot(me.vx, me.vy);
   camA += wrap(me.a - camA) * Math.min(1, 5 * dt);
@@ -650,6 +672,30 @@ function carShape(c, isMe, T) {
   ctx.restore();
 }
 function inpBrakeLight(c) { return c === me && (keys.ArrowDown || keys.s || touch.B); }
+/* 🏔️ Bolu Dağı: SOL tarafta kaya duvarı (dağ), SAĞ tarafta uçurum */
+function offPath(P, a, b, d) {
+  ctx.beginPath();
+  for (let i = a; i <= b; i++) { const p = P[i], nx = Math.cos(p.h + Math.PI / 2), ny = Math.sin(p.h + Math.PI / 2); const x = p.x + nx * d, y = p.y + ny * d; i === a ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+}
+function drawCliffs(P, i0, i1) {
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const e = ROAD_HW + 22;
+  // --- UÇURUM (sağ): koyu boşluk, kenarda toprak dudak, derinlik halkaları
+  offPath(P, i0, i1, e + 230); ctx.strokeStyle = '#05080d'; ctx.lineWidth = 460; ctx.stroke();
+  offPath(P, i0, i1, e + 70);  ctx.strokeStyle = 'rgba(40,52,70,.55)'; ctx.lineWidth = 140; ctx.stroke();      // sis / derinlik
+  offPath(P, i0, i1, e + 170); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 220; ctx.stroke();
+  offPath(P, i0, i1, e + 10);  ctx.strokeStyle = '#4a4034'; ctx.lineWidth = 22; ctx.stroke();                  // kopan toprak kenar
+  offPath(P, i0, i1, e + 4);   ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 3; ctx.setLineDash([14, 22]); ctx.stroke(); ctx.setLineDash([]);
+  // --- DAĞ (sol): kaya duvarı + kontur çizgileri
+  offPath(P, i0, i1, -(e + 95)); ctx.strokeStyle = '#6a6359'; ctx.lineWidth = 190; ctx.stroke();
+  offPath(P, i0, i1, -(e + 40)); ctx.strokeStyle = '#7b7367'; ctx.lineWidth = 70; ctx.stroke();
+  [-(e + 18), -(e + 62), -(e + 108), -(e + 150)].forEach((d, q) => { offPath(P, i0, i1, d); ctx.strokeStyle = 'rgba(0,0,0,' + (.34 - q * .05) + ')'; ctx.lineWidth = 4; ctx.stroke(); });
+  offPath(P, i0, i1, -(e + 80)); ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 3; ctx.setLineDash([60, 38]); ctx.stroke(); ctx.setLineDash([]);
+  // kaya lekeleri
+  for (let i = i0 - (i0 % 3); i <= i1; i += 3) { const p = P[i]; if (!p) continue; const h = hash2(i, 7), nx = Math.cos(p.h + Math.PI / 2), ny = Math.sin(p.h + Math.PI / 2), d = -(e + 30 + h * 140);
+    ctx.fillStyle = h < .5 ? 'rgba(40,36,30,.45)' : 'rgba(210,200,185,.28)'; ctx.beginPath(); ctx.ellipse(p.x + nx * d, p.y + ny * d, 10 + h * 22, 7 + h * 14, h * 6, 0, 7); ctx.fill(); }
+  ctx.lineCap = 'butt';
+}
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const T = THEMES[(STAGES[stIdx] || {}).theme] || THEMES.gun;
@@ -667,6 +713,7 @@ function draw() {
   TR.trees.forEach(t => { if (t.i >= i0 - 10 && t.i <= i1) { ctx.beginPath(); ctx.arc(t.x + 7, t.y + 9, t.r, 0, 7); ctx.fill(); } });
   const path = (arr, a, b) => { ctx.beginPath(); ctx.moveTo(arr[a].x, arr[a].y); for (let i = a + 1; i <= b; i++) ctx.lineTo(arr[i].x, arr[i].y); };
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  if ((STAGES[stIdx] || {}).cliff) drawCliffs(P, i0, i1);
   path(P, i0, i1); ctx.strokeStyle = T.bank; ctx.lineWidth = ROAD_HW * 2 + 44; ctx.stroke();
   path(P, i0, i1); ctx.strokeStyle = T.road; ctx.lineWidth = ROAD_HW * 2; ctx.stroke();
   path(P, i0, i1); ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = ROAD_HW * 2 - 36; ctx.stroke();
@@ -692,7 +739,8 @@ function draw() {
     [me, rv].forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); const g = ctx.createLinearGradient(24, 0, 520, 0); g.addColorStop(0, 'rgba(255,245,200,.55)'); g.addColorStop(1, 'rgba(255,245,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(22, -10); ctx.lineTo(520, -170); ctx.lineTo(520, 170); ctx.lineTo(22, 10); ctx.closePath(); ctx.fill(); ctx.restore(); });
     ctx.globalCompositeOperation = 'source-over';
   }
-  carShape(rv, false, T); carShape(me, true, T);
+  if (!freeMode) carShape(rv, false, T);
+  carShape(me, true, T);
   ctx.fillStyle = '#ffd54a'; sparks.forEach(s => ctx.fillRect(s.x, s.y, 4, 4));
   // ---- ekran katmanları
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -709,8 +757,9 @@ function hud() {
   const kmh = Math.round(Math.hypot(me.vx, me.vy) / PX);
   $('hSpeed').innerHTML = kmh + '<small>km/h</small>'; $('hTime').textContent = fmt(raceT);
   const gap = (me.idx - rv.idx) * STEP;
+  if (freeMode) { $('hGap').textContent = '🏔️ serbest'; $('hGap').style.color = '#9cd6ff'; } else
   $('hGap').textContent = gap >= 0 ? '▲ ' + Math.round(gap) + ' m önde' : '▼ ' + Math.round(-gap) + ' m geride';
-  $('hGap').style.color = gap >= 0 ? '#7dffb0' : '#ff8a96';
+  if (!freeMode) $('hGap').style.color = gap >= 0 ? '#7dffb0' : '#ff8a96';
   $('dFill').style.width = Math.round(me.charge * 100) + '%'; $('hDrift').classList.toggle('ready', me.charge > .3);
   if (!miniCache || miniCache.tr !== TR) {
     let a = 1e9, b = 1e9, c = -1e9, d = -1e9; TR.P.forEach(p => { a = Math.min(a, p.x); b = Math.min(b, p.y); c = Math.max(c, p.x); d = Math.max(d, p.y); });
@@ -719,7 +768,7 @@ function hud() {
   }
   const m = miniCache; mx.clearRect(0, 0, 208, 208); mx.strokeStyle = 'rgba(255,255,255,.8)'; mx.lineWidth = 3; mx.beginPath();
   for (let i = 0; i < TR.n; i += 3) { const p = TR.P[i], X = m.ox + (p.x - m.a) * m.s, Y = m.oy + (p.y - m.b) * m.s; i ? mx.lineTo(X, Y) : mx.moveTo(X, Y); } mx.stroke();
-  [[rv, '#ff3b4e'], [me, '#2fe08a']].forEach(([c, col]) => { const q = TR.P[Math.min(TR.n - 1, c.idx)]; mx.fillStyle = col; mx.beginPath(); mx.arc(m.ox + (q.x - m.a) * m.s, m.oy + (q.y - m.b) * m.s, 7, 0, 7); mx.fill(); });
+  (freeMode ? [[me, '#2fe08a']] : [[rv, '#ff3b4e'], [me, '#2fe08a']]).forEach(([c, col]) => { const q = TR.P[Math.min(TR.n - 1, c.idx)]; mx.fillStyle = col; mx.beginPath(); mx.arc(m.ox + (q.x - m.a) * m.s, m.oy + (q.y - m.b) * m.s, 7, 0, 7); mx.fill(); });
 }
 
 /* ======================================================
@@ -828,6 +877,7 @@ function renderMenu() {
   list.forEach(c => { const d = document.createElement('div'); d.className = 'chip' + (c.id === selCar ? ' sel' : ''); d.innerHTML = thumb(c) + '<b>' + c.name + '</b><small>' + c.hp + ' HP • ' + c.kmh + ' km/h</small>'; d.onclick = () => { selCar = c.id; renderMenu(); }; $('carRow').appendChild(d); });
   const c = CAR_BY_ID[selCar]; $('statLine').textContent = c.name + ': ' + c.hp + ' HP • ' + c.kg + ' kg • ' + Math.min(300, c.kmh) + ' km/h • yol tutuş ' + c.grip.toFixed(2) + (function(){ const m = MODS[c.id]; return m && ((m.engine|0)+(m.tires|0)+(m.turbo|0)) ? ' • 🔧 Mod: Motor ' + (m.engine|0) + ' Lastik ' + (m.tires|0) + ' Turbo ' + (m.turbo|0) : ''; })();
 }
+$('freeBtn').onclick = () => { resultDone = false; startFree(selCar); };
 $('startBtn').onclick = () => { resultDone = false; startRace(selStage, selCar); };
 $('resAgain').onclick = () => { resultDone = false; startRace(stIdx, selCar); };
 $('resNext').onclick = () => { resultDone = false; selStage = Math.min(STAGES.length - 1, stIdx + 1); startRace(selStage, selCar); };
@@ -861,7 +911,7 @@ function frame(ts) {
   if (!paused) { const n = window.__fast ? window.__fast : 1; for (let i = 0; i < n; i++) update(dt); }
   draw();
 }
-window.__k = { start: (s, c, bot) => { botOn = !!bot; resultDone = false; startRace(s, c); }, get me() { return me; }, get rv() { return rv; }, get state() { return state; }, STAGES };
+window.__k = { free: (c) => { botOn = false; startFree(c); }, start: (s, c, bot) => { botOn = !!bot; resultDone = false; startRace(s, c); }, get me() { return me; }, get rv() { return rv; }, get state() { return state; }, STAGES };
 renderMenu(); requestAnimationFrame(frame);
 </script>
 </body>

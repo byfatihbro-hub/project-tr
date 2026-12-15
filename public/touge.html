@@ -129,6 +129,15 @@
       <button class="btn" id="startBtn">🏁 YARIŞA BAŞLA</button>
       <a class="btn ghost" href="/">← Siteye dön</a>
     </div>
+    <div id="onlineBox" style="margin-top:16px;padding:12px;border:1px solid rgba(125,255,208,.45);border-radius:14px;background:rgba(20,60,50,.25)">
+      <h3 style="margin:0 0 4px;color:#7dffd0">🌐 Online Düello</h3>
+      <div class="sub" style="margin:0 0 8px">Seçili pistte gerçek bir oyuncuyla yarış! Kazanana <b>+100</b>, kaybedene <b>+20</b> puan. Arkadaşınla yarışmak için ikiniz de aynı oda kodunu yazın.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="onCode" maxlength="12" placeholder="Oda kodu (boşsa herkesle)" style="flex:1;min-width:150px;padding:11px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font-size:16px">
+        <button class="btn alt" id="onFind">🌐 RAKİP BUL</button>
+      </div>
+      <div class="note" id="onMsg" style="min-height:18px;margin-top:6px"></div>
+    </div>
     <div class="note center">Klavye: ← → direksiyon • ↓/S fren • Boşluk/Shift drift • Telefonda ekrandaki butonlar. Virajda DRIFT basılı tutup viraja doğru dön, bırakınca TURBO!</div>
   </div>
 </div>
@@ -521,9 +530,16 @@ if (typeof prog.ev !== 'number') prog.ev = 0;
    PUAN / İLERLEME: hepsi SUNUCUDA hesaplanır (istemci sadece "bitirdim" der)
    ====================================================== */
 let sock = null, sockReady = false;
+let online = null, onlineMode = false, onlineSearching = false;
 try {
   if (window.io && user) {
     sock = io();
+    sock.on('touge_online_matched', m => { try { onMatched(m); } catch (e) { console.error(e); } });
+    sock.on('touge_online_go', () => { if (online) { online.wait = false; } });
+    sock.on('touge_online_pos', d => { if (online) online.remote = { z: d.z, x: d.x, s: d.s, b: d.b, t: performance.now() }; });
+    sock.on('touge_online_left', () => { if (online && !online.result) { online.left = true; toast('Rakip ayrıldı! Bitirirsen kazanırsın.'); } });
+    sock.on('touge_online_cancelled', () => { if (online && !online.result) { const m = online; online = null; toMenu(); setOnMsg('Eşleşme iptal oldu (rakip hazır olmadı). Tekrar dene.'); } });
+    sock.on('touge_online_result', d => { if (online && !online.result) onOnlineResult(d); });
     sock.on('connect', () => {
       sockReady = false;
       sock.emit('set-username', { username: user }, r => {
@@ -808,6 +824,17 @@ function updateRival(dt) {
   Rv.z += Rv.speed * dt;
 }
 
+function updateRemote(dt) {
+  if (!online.remote || state === 'countdown') { Rv.speed = 0; return; }
+  const r = online.remote, age = Math.min(.6, (performance.now() - r.t) / 1000);
+  const tz = r.z + r.s * age, k = Math.min(1, 9 * dt);
+  Rv.z += (tz - Rv.z) * k; Rv.x += (r.x - Rv.x) * k; Rv.speed = r.s; Rv.brakeOn = !!r.b;
+}
+function onOnlineResult(d) {
+  online.result = d;
+  result = { win: !!d.won, time: raceTime, shown: false, gap: (P.z - Rv.z) / 100 };
+  state = 'finish'; finishT = 0; sfx(d.won ? 'win' : 'lose');
+}
 function collide(dt) {
   const dz = P.z - Rv.z, dxx = P.x - Rv.x;
   if (Math.abs(dz) < 230 && Math.abs(dxx) < .34) {
@@ -833,6 +860,7 @@ function frame(ts) {
   updateHud();
 }
 function step(dt) {
+  if (online && online.wait && state === 'countdown') { if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); } return; }
   if (state === 'countdown') {
     countT += dt;
     const n = 3 - Math.floor(countT/0.9);
@@ -843,12 +871,16 @@ function step(dt) {
   }
   if (state === 'race') { raceTime += dt; if (raceTime > 0.9 && $('count').textContent === 'GO!') $('count').textContent = ''; }
   if (countT >= 2.7 && state === 'countdown') { /* GO tetiklendi */ }
-  updatePlayer(dt); updateRival(dt);
+  updatePlayer(dt); if (online) updateRemote(dt); else updateRival(dt);
+  if (online && state === 'race') { online.sentT = (online.sentT || 0) + dt; if (online.sentT >= .1) { online.sentT = 0; sock.emit('touge_online_pos', { z: Math.round(P.z), x: +P.x.toFixed(3), s: Math.round(P.speed), b: P.brakeOn ? 1 : 0 }); } }
   if (state === 'race') {
     collide(dt);
     if (P.finishedAt < 0 && P.z >= T.finishZ) P.finishedAt = raceTime;
     if (Rv.finishedAt < 0 && Rv.z >= T.finishZ) Rv.finishedAt = raceTime;
-    if (P.finishedAt >= 0 || Rv.finishedAt >= 0) endRace();
+    if (online) {
+      if (P.finishedAt >= 0 && !online.finSent) { online.finSent = true; online.finAt = performance.now(); sock.emit('touge_online_finish', {}); }
+      if (online.finSent && !online.result && performance.now() - online.finAt > 7000) onOnlineResult({ won: false, added: 0, note: 'Sunucu sonucu vermedi.' });
+    } else if (P.finishedAt >= 0 || Rv.finishedAt >= 0) endRace();
   }
   if (state === 'finish') {
     finishT += dt;
@@ -1204,6 +1236,17 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 
 function showResult() {
   result.shown = true;
+  if (online) {
+    const d = online.result || {}, won = !!d.won;
+    $('resTitle').textContent = won ? 'KAZANDIN! 🏆' : 'KAYBETTİN';
+    $('resTitle').className = won ? 'win' : 'lose';
+    $('resSub').textContent = won ? (online.opp.name + ' ile online düelloyu kazandın!') : (online.opp.name + ' bu sefer önde bitirdi. Rövanş al!');
+    $('resStats').innerHTML = 'Süre: <b>' + fmtT(result.time) + '</b> • Fark: <b>' + Math.abs(result.gap).toFixed(0) + ' m</b>';
+    $('resPts').textContent = d.added > 0 ? '💰 +' + d.added + ' puan kazandın!' : ('ℹ️ ' + (d.note || 'Bu maçtan puan yok.'));
+    $('resNext').classList.add('hidden'); $('resAgain').textContent = '🌐 Tekrar rakip bul';
+    $('result').classList.remove('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
+    return;
+  }
   const st = STAGES[stageIdx], won = result.win;
   $('resTitle').textContent = won ? 'KAZANDIN! 🏆' : 'KAYBETTİN';
   $('resTitle').className = won ? 'win' : 'lose';
@@ -1269,6 +1312,7 @@ function bindBtn(id, prop) {
 bindBtn('tLeft','l'); bindBtn('tRight','r'); bindBtn('tBrake','brake'); bindBtn('tDrift','drift');
 
 function togglePause() {
+  if (online) return;          // online yarışta duraklatma yok
   paused = !paused;
   $('pausePanel').classList.toggle('hidden', !paused);
   if (AC) { paused ? AC.suspend() : AC.resume(); }
@@ -1424,6 +1468,7 @@ function renderMenu() {
   $('vsRv').innerHTML = ''; $('vsRv').appendChild(thumb(rv)); $('vsRv').insertAdjacentHTML('beforeend', '<b>' + STAGES[stageIdx].driver + '</b>' + statBars(rv));
 }
 function toMenu() {
+  if (online) { if (!online.result && sock) sock.emit('touge_online_leave'); online = null; }
   state = 'menu'; paused = false; audioStop();
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden'); $('result').classList.add('hidden'); $('count').textContent = '';
   $('menu').classList.remove('hidden');
@@ -1438,6 +1483,7 @@ function startRace() {
   } else startRaceReal();
 }
 function startRaceReal() {
+  onlineMode = false; online = null; $('resAgain').textContent = '↻ Tekrar';
   audioInit(); if (AC && AC.state === 'suspended') AC.resume();
   $('menu').classList.add('hidden'); $('result').classList.add('hidden'); $('pausePanel').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -1449,8 +1495,41 @@ function startRaceReal() {
   newRace(stageIdx, selCard());
   serverStart(stageIdx);
 }
+function setOnMsg(t) { $('onMsg').textContent = t || ''; }
+function onlineFind() {
+  if (onlineSearching) { if (sock) sock.emit('touge_online_cancel'); onlineSearching = false; $('onFind').textContent = '🌐 RAKİP BUL'; return setOnMsg('Arama iptal edildi.'); }
+  if (!user || !sock || !sockReady) return setOnMsg('Online için siteye girip kullanıcı adı seçmelisin (sunucuya bağlı değilsin).');
+  const st = STAGES[stageIdx];
+  if (st.event) return setOnMsg('Online düello sadece normal Kış Touge pistlerinde. Yukarıdan normal bir pist seç.');
+  if (isLocked(stageIdx)) return setOnMsg('Bu pistin kilidi kapalı, önce rakibi yen.');
+  const code = ($('onCode').value || '').trim();
+  sock.emit('touge_online_find', { stage: stageIdx, car: selCard().id, code: code }, r => {
+    if (!r || !r.success) { onlineSearching = false; $('onFind').textContent = '🌐 RAKİP BUL'; return setOnMsg((r && r.message) || 'Eşleşme başlatılamadı.'); }
+  });
+  onlineSearching = true; $('onFind').textContent = '✖ İPTAL';
+  setOnMsg('🔎 Rakip aranıyor... (' + st.name + (code ? ' • oda: ' + code : '') + ') Başka bir oyuncu da aynı pist' + (code ? ' ve kodla' : 'te') + ' ararsa eşleşirsiniz.');
+}
+function onMatched(m) {
+  onlineSearching = false; $('onFind').textContent = '🌐 RAKİP BUL'; setOnMsg('');
+  stageIdx = m.stage; onlineMode = true;
+  online = { id: m.id, side: m.side, opp: m.opp, wait: true, left: false, remote: null, sentT: 0, finSent: false, result: null };
+  audioInit(); if (AC && AC.state === 'suspended') AC.resume();
+  $('menu').classList.add('hidden'); $('result').classList.add('hidden'); $('pausePanel').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer:coarse)').matches;
+  $('touch').classList.toggle('hidden', !touch);
+  $('hudStage').textContent = '🌐 ONLINE • ' + STAGES[stageIdx].name.toUpperCase() + ' • ' + m.opp.name;
+  keys = { l:false, r:false, brake:false, drift:false }; touchK = { l:false, r:false, brake:false, drift:false }; readInput();
+  audioStop(); paused = false; last = performance.now();
+  newRace(stageIdx, selCard());
+  Rv.card = CARD_BY_ID[m.opp.car] || STARTER; Rv.speed = 0;
+  P.x = m.side === 0 ? -0.35 : 0.35; Rv.x = -P.x;
+  toast('Rakip: ' + m.opp.name + ' • hazır olunca başlıyor');
+  sock.emit('touge_online_ready');
+}
+$('onFind').addEventListener('click', onlineFind);
 $('startBtn').addEventListener('click', startRace);
-$('resAgain').addEventListener('click', startRace);
+$('resAgain').addEventListener('click', () => { if (onlineMode) { toMenu(); onlineFind(); } else startRace(); });
 $('resNext').addEventListener('click', () => { stageIdx = Math.min(STAGES.length-1, stageIdx+1); startRace(); });
 $('resMenu').addEventListener('click', toMenu);
 
