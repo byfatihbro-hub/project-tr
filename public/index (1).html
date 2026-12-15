@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fizik 11 - Çalışma Notları</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { background: linear-gradient(135deg, #1a73e8 0%, #00b4d8 50%, #90e0ef 100%); color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; justify-content: center; align-items: center; }
+        
+        /* ❄️ Kar yağışı canvas katmanı (Arka planı bozmaz, üstünde süzülür) */
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .app-container { width: 100%; height: 100%; display: flex; flex-direction: row; padding: 10px; background: transparent; position: relative; gap: 10px; z-index: 2; }
+        @media (min-width: 768px) { .app-container { max-width: 1050px; max-height: 85vh; height: 85vh; border-radius: 16px; box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(18, 18, 18, 0.4); backdrop-filter: blur(16px); padding: 15px; } }
+        .hidden { display: none !important; }
+        .glass-box { background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 8px 32px 0 rgba(0, 30, 60, 0.37); border-radius: 12px; padding: 15px; z-index: 2; }
+        .center-screen { position: absolute; width: 90%; max-width: 400px; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 15px; text-align: center; z-index: 100; }
+        .center-screen input, .center-screen button { padding: 12px; font-size: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.5); background: rgba(0, 0, 0, 0.3); color: #fff; width: 220px; text-align: center; outline: none; }
+        .aero-btn { background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%); border: 1px solid #ffffff; color: #fff; font-weight: bold; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 2px 5px rgba(0,0,0,0.2); text-shadow: 0 1px 1px rgba(0,0,0,0.3); transition: 0.2s; }
+        .aero-btn:hover { background: linear-gradient(to bottom, #00f2fe 0%, #4facfe 100%); }
+        .aero-btn:active { transform: scale(0.95); }
+        
+        #sidebar { width: 250px; height: 100%; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0; z-index: 50; }
+        .sidebar-title { font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #ffeb3b; margin-top: 10px; margin-bottom: 4px; text-transform: uppercase; }
+        .nav-item { padding: 10px 12px; background: rgba(255,255,255,0.1); border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; transition: 0.2s; }
+        .nav-item:hover, .nav-item.active { background: rgba(0, 242, 254, 0.3); border-color: #00f2fe; font-weight: bold; }
+        .user-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 5px #2ecc71; }
+        
+        #chatContainer { display: flex; flex-direction: column; flex: 1; height: 100%; overflow: hidden; position: relative; z-index: 2; }
+        .chat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; padding: 5px; cursor: pointer; border-radius: 8px; transition: background 0.2s; }
+        .chat-header:hover { background: rgba(255,255,255,0.1); }
+        .header-buttons { display: flex; gap: 6px; align-items: center; }
+
+        #pinnedBar { background: rgba(0, 0, 0, 0.4); border-left: 4px solid #ffeb3b; padding: 8px 12px; margin-bottom: 8px; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
+        #pinnedBar:hover { background: rgba(0, 0, 0, 0.6); }
+
+        #chat { flex: 1; border-radius: 10px; padding: 12px; overflow-y: auto; margin-bottom: 10px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+        
+        .message-row { display: flex; width: 100%; margin-bottom: 4px; }
+        .message-row.incoming { justify-content: flex-start; }
+        .message-row.outgoing { justify-content: flex-end; }
+
+        .message { background: rgba(255, 255, 255, 0.25); padding: 10px 14px; border-radius: 12px; max-width: 75%; word-break: break-word; border: 1px solid rgba(255,255,255,0.2); position: relative; }
+        .message-row.outgoing .message { background: rgba(0, 180, 216, 0.35); border-color: rgba(0, 242, 254, 0.4); }
+        .message.mentioned { background: rgba(255, 193, 7, 0.35); border-color: #ffc107; box-shadow: 0 0 10px rgba(255,193,7,0.4); }
+        .message.is-pinned { border-color: #ffeb3b !important; box-shadow: 0 0 8px rgba(255,235,59,0.4); }
+        
+        .msg-options-container { position: relative; display: inline-block; margin-left: 5px; }
+        .msg-options-btn { background: none; border: none; color: #fff; cursor: pointer; opacity: 0.6; padding: 0 4px; font-size: 16px; font-weight: bold; transition: opacity 0.2s; }
+        .msg-options-btn:hover { opacity: 1; }
+        .msg-options-menu { position: absolute; right: 0; top: 100%; background: #2a2f32; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: none; flex-direction: column; z-index: 100; min-width: 140px; overflow: hidden; }
+        .msg-options-menu button { background: none; border: none; color: #fff; padding: 10px; text-align: left; cursor: pointer; font-size: 13px; width: 100%; transition: background 0.2s; }
+        .msg-options-menu button:hover { background: rgba(255,255,255,0.1); }
+        .show-menu { display: flex !important; }
+
+        .quoted-box { background: rgba(0, 0, 0, 0.25); border-left: 4px solid #00f2fe; padding: 6px 10px; margin-bottom: 6px; border-radius: 4px; font-size: 13px; }
+        .quoted-box .q-user { font-weight: bold; color: #d1f8ff; font-size: 12px; margin-bottom: 2px; }
+
+        .form-group { position: relative; display: flex; flex-direction: column; gap: 8px; }
+        .input-row { display: flex; gap: 8px; position: relative; width: 100%; align-items: stretch; }
+        input, select { padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); font-size: 16px; background: rgba(255, 255, 255, 0.2); color: #fff; outline: none; }
+        select option { background: #2a2f32; color: #fff; }
+        #messageInput { flex: 1; }
+        
+        #replyPreview { background: rgba(0, 0, 0, 0.3); border-left: 4px solid #00f2fe; padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+        #cancelReply { background: none; border: none; color: #fff; cursor: pointer; font-weight: bold; font-size: 18px; padding: 0 5px; }
+
+        .mention-menu { position: absolute; bottom: 100%; left: 0; margin-bottom: 8px; width: 250px; background: #2a2f32; border-radius: 8px; box-shadow: 0 -4px 15px rgba(0,0,0,0.4); display: none; flex-direction: column; z-index: 1000; overflow-y: auto; max-height: 200px; border: 1px solid rgba(255,255,255,0.1); }
+        .mention-item { padding: 10px 15px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px; }
+        .mention-item:hover { background: #3b4043; }
+        .action-btn { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.4); color: #fff; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+        
+
+        .mk-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+        .mk-card { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.2); border-radius:12px; padding:8px; text-align:center; font-size:13px; }
+        .mk-sw { height:56px; border-radius:8px; border:1px solid rgba(255,255,255,0.3); margin-bottom:6px; }
+        .mk-badge { display:inline-block; background:#ff4757; color:#fff; font-size:9px; padding:1px 5px; border-radius:4px; margin-left:4px; font-weight:bold; }
+        .mk-btn { margin-top:6px; width:100%; padding:7px; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; background:#4facfe; color:#fff; }
+        .mk-btn.on { background:#2ecc71; } .mk-btn.dim { background:#555; cursor:default; }
+        .mod-car { display:flex; gap:10px; align-items:center; padding:8px; border:1px solid rgba(255,255,255,0.2); border-radius:10px; margin-top:8px; background:rgba(255,255,255,0.06); cursor:pointer; }
+        .mod-car img { width:64px; height:44px; object-fit:cover; border-radius:6px; }
+        .mod-part { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.1); font-size:13px; }
+        .pip { display:inline-block; width:12px; height:12px; border-radius:3px; background:#444; margin-right:3px; } .pip.f { background:#ffc107; }
+        .gc-input { width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.3); background:rgba(0,0,0,0.4); color:#fff; font-size:16px; box-sizing:border-box; margin-top:10px; }
+        #groupInfoOverlay, #pinnedMessagesOverlay, #battleOverlay, #garageOverlay, #groupCreateOverlay, #marketOverlay, #modOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .group-info-modal { background: rgba(25, 30, 40, 0.95); width: 90%; max-width: 380px; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); max-height: 85vh; overflow-y: auto; position: relative; }
+        .close-btn { position: absolute; top: 15px; right: 15px; background: none; border: none; color: #aaa; font-size: 24px; cursor: pointer; }
+        .participant-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .admin-badge { background: #ff4757; color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 5px; }
+        .make-admin-btn { background: #4facfe; border: none; color: white; font-size: 10px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        
+        .battle-card { background: linear-gradient(135deg, rgba(255,71,87,0.3), rgba(46,204,113,0.3)); border: 2px solid #ff4757; border-radius: 12px; padding: 12px; margin-top: 5px; text-align: center; box-shadow: 0 0 15px rgba(255,71,87,0.4); }
+        
+        audio { height: 35px; max-width: 100%; border-radius: 8px; margin-top: 5px; }
+        .recording-pulse { animation: pulse 1s infinite; background: rgba(255, 71, 87, 0.8) !important; color: white !important; }
+        .stt-active { background: rgba(46, 204, 113, 0.8) !important; color: white !important; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        @media (max-width: 767px) {
+            .app-container { flex-direction: column; }
+            #sidebar { width: 100%; height: 120px; flex-direction: row; flex-wrap: wrap; overflow-x: auto; }
+            .sidebar-title { width: 100%; margin: 2px 0; }
+        }
+
+        /* ===== 📦 SANDIK AÇMA / KOLEKSİYON ===== */
+        .r-normal     { --rc: #aeb7c4; }
+        .r-rare       { --rc: #3ea0ff; }
+        .r-super_rare { --rc: #b26bff; }
+        .r-ultra_rare { --rc: #ff4d8d; }
+        .r-mythic     { --rc: #ffb300; }
+        .r-limited    { --rc: #00f2fe; }
+        .r-blup       { --rc: #7dff4f; }
+        .garage-modal { max-width: 560px !important; width: 94% !important; color: #fff; }
+        .crate-stage { position: relative; height: 400px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border-radius: 14px; background: radial-gradient(ellipse at 50% 105%, rgba(255,193,7,.16), transparent 60%), linear-gradient(#0d1118, #161d2a); border: 1px solid rgba(255,255,255,.12); }
+        .crate-stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, rgba(0,0,0,.55)); pointer-events: none; }
+        .crate { position: relative; width: 200px; height: 150px; margin-bottom: 28px; z-index: 2; transition: opacity .5s, transform .6s; }
+        .crate.gone { opacity: 0; transform: translateY(40px) scale(.85); }
+        .crate-body { position: absolute; left: 0; right: 0; bottom: 0; height: 114px; border-radius: 6px 6px 9px 9px; border: 2px solid #4a2d12; background: repeating-linear-gradient(0deg, #94602d 0 24px, #6f4520 24px 26px); box-shadow: inset 0 -10px 18px rgba(0,0,0,.45), 0 12px 26px rgba(0,0,0,.65); }
+        .crate-body::before, .crate-body::after { content: ''; position: absolute; top: 0; bottom: 0; width: 20px; background: linear-gradient(90deg, #56606a, #a3aeba, #56606a); border-left: 1px solid #2c333a; border-right: 1px solid #2c333a; }
+        .crate-body::before { left: 18px; }
+        .crate-body::after { right: 18px; }
+        .crate-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; background: #1b1b1b; color: #ffd27a; border: 2px solid #ffd27a; padding: 5px 12px; border-radius: 5px; text-align: center; font-weight: 900; letter-spacing: 3px; font-size: 16px; line-height: 1.05; }
+        .crate-label small { display: block; font-size: 9px; letter-spacing: 4px; color: #fff; }
+        .crate-lid { position: absolute; left: -7px; right: -7px; top: 0; height: 44px; border-radius: 6px; border: 2px solid #4a2d12; z-index: 3; background: linear-gradient(#aa7138, #7a4d22); transform-origin: 50% 0%; transition: transform .6s cubic-bezier(.3, 1.4, .5, 1); display: flex; align-items: center; justify-content: center; letter-spacing: 4px; font-weight: 800; font-size: 11px; color: #ffd27a; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+        .crate.open .crate-lid { transform: perspective(500px) rotateX(-118deg) translateY(-6px); }
+        .crate.shaking { animation: crateShake .45s infinite; }
+        @keyframes crateShake { 0%, 100% { transform: translate(0, 0) rotate(0); } 15% { transform: translate(-5px, 0) rotate(-2.5deg); } 30% { transform: translate(6px, -3px) rotate(2.5deg); } 45% { transform: translate(-4px, 1px) rotate(-1.5deg); } 60% { transform: translate(5px, -2px) rotate(2deg); } 80% { transform: translate(-3px, 0) rotate(-1deg); } }
+        .crate-glow { position: absolute; left: 50%; bottom: 120px; width: 260px; height: 260px; margin-left: -130px; border-radius: 50%; opacity: 0; z-index: 1; background: radial-gradient(circle, var(--rc, #ffd27a) 0%, transparent 65%); transition: opacity .5s; pointer-events: none; }
+        .crate-stage.opened .crate-glow { opacity: .75; animation: glowPulse 1.6s ease-in-out infinite alternate; }
+        @keyframes glowPulse { from { transform: scale(.9); } to { transform: scale(1.15); } }
+        .beam { position: absolute; left: 50%; bottom: 150px; width: 190px; height: 300px; margin-left: -95px; opacity: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, var(--rc, #ffd27a), transparent); clip-path: polygon(32% 100%, 68% 100%, 100% 0, 0 0); filter: blur(5px); }
+        .crate-stage.opened .beam { animation: beamFlash 1.3s ease-out forwards; }
+        @keyframes beamFlash { 0% { opacity: 0; } 25% { opacity: .9; } 100% { opacity: .25; } }
+        .reveal { position: absolute; left: 50%; bottom: 64px; width: 200px; height: 278px; margin-left: -100px; perspective: 900px; z-index: 4; pointer-events: none; opacity: 0; transform: translateY(40px) scale(.3); transform-origin: 50% 100%; transition: transform .85s cubic-bezier(.2, .9, .25, 1.08), opacity .35s; }
+        .reveal.rise { opacity: 1; transform: translateY(0) scale(1); }
+        .reveal.flip { filter: drop-shadow(0 0 16px var(--rc)) drop-shadow(0 0 34px var(--rc)); }
+        .rc-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .85s cubic-bezier(.3, 1.2, .4, 1); }
+        .reveal.flip .rc-inner { transform: rotateY(180deg); }
+        .rc-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; }
+        .rc-back { background: repeating-linear-gradient(45deg, #7a0f1a 0 9px, #5a0911 9px 18px); border: 3px solid #c9a24a; display: flex; align-items: center; justify-content: center; font-weight: 900; letter-spacing: 4px; color: #ffd27a; font-size: 15px; }
+        .rc-front { transform: rotateY(180deg); }
+        .rc-front img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 12px; }
+        .rc-fallback, .slot-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 10px; width: 100%; height: 100%; background: linear-gradient(160deg, #1c2230, #0e1119); border: 3px solid var(--rc); border-radius: 12px; font-weight: bold; font-size: 14px; }
+        .rc-fallback small, .slot-fallback small { color: var(--rc); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+        .reveal-badge { position: absolute; top: -12px; right: -16px; z-index: 6; background: var(--rc); color: #111; font-weight: 900; font-size: 12px; padding: 5px 10px; border-radius: 14px; transform: scale(0); box-shadow: 0 2px 8px rgba(0,0,0,.5); white-space: nowrap; }
+        .reveal.flip .reveal-badge { animation: badgePop .5s .55s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+        @keyframes badgePop { to { transform: scale(1) rotate(6deg); } }
+        .reveal.legend .rc-front::after { content: ''; position: absolute; inset: -30px; z-index: -1; background: conic-gradient(from 0deg, transparent, var(--rc), transparent, var(--rc), transparent); opacity: .35; border-radius: 50%; animation: crateSpin 4s linear infinite; }
+        @keyframes crateSpin { to { transform: rotate(360deg); } }
+        .particles { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+        .particle { position: absolute; left: 50%; bottom: 170px; width: 8px; height: 8px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); animation: burst 1.1s ease-out forwards; }
+        @keyframes burst { from { opacity: 1; transform: translate(0, 0) scale(1); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
+        .g-actions { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+        .open-btn { background: linear-gradient(to bottom, #ff9800, #f57c00) !important; padding: 12px 26px; border-radius: 10px; font-size: 16px; min-width: 230px; }
+        .open-btn:disabled { filter: grayscale(.7); cursor: not-allowed; opacity: .7; }
+        .g-skip { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); color: #fff; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+        .g-result { text-align: center; margin-top: 10px; min-height: 40px; }
+        .g-result .rn { font-size: 16px; font-weight: bold; color: var(--rc); }
+        .g-result .rs { font-size: 12px; color: #bbb; }
+        .g-msg { min-height: 20px; text-align: center; font-size: 13px; color: #ffeb3b; margin-top: 8px; }
+        details.odds { margin-top: 12px; background: rgba(255,255,255,.06); border-radius: 8px; padding: 8px 12px; }
+        details.odds summary { cursor: pointer; font-size: 13px; color: #ffeb3b; }
+        .odds-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+        .odds-row .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--rc); margin-right: 8px; box-shadow: 0 0 6px var(--rc); }
+        .g-small { font-size: 11px; color: #aab; }
+        .col-head { margin: 16px 0 8px 0; font-size: 13px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; }
+        .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+        .slot { position: relative; aspect-ratio: 348 / 484; border-radius: 10px; overflow: hidden; border: 2px solid var(--rc); background: #111; cursor: pointer; transition: transform .2s; }
+        .slot:hover { transform: translateY(-3px) scale(1.02); }
+        .slot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .slot.locked { cursor: default; border-style: dashed; opacity: .75; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: repeating-linear-gradient(45deg, #151a24 0 8px, #10141c 8px 16px); }
+        .slot.locked:hover { transform: none; }
+        .slot.locked .q { font-size: 34px; color: var(--rc); opacity: .7; }
+        .slot.locked .rl { font-size: 10px; color: var(--rc); letter-spacing: 1px; text-transform: uppercase; }
+        .slot .cnt { position: absolute; top: 5px; right: 5px; background: var(--rc); color: #111; font-weight: 900; font-size: 12px; padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 5px rgba(0,0,0,.6); }
+        .lightbox { position: absolute; inset: 0; background: rgba(0,0,0,.88); z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; cursor: pointer; }
+        .lightbox img { max-height: 72%; max-width: 92%; border-radius: 12px; filter: drop-shadow(0 0 18px var(--rc)); }
+        .lightbox .lt { font-weight: bold; font-size: 16px; }
+        .lightbox .ls { font-size: 12px; color: #bbb; }
+        @media (max-width: 560px) { .crate-stage { height: 380px; } .garage-modal h2 { font-size: 17px; padding: 0 26px; } }
+        @media (prefers-reduced-motion: reduce) {
+            .crate.shaking, .crate-stage.opened .crate-glow, .reveal.legend .rc-front::after { animation: none; }
+            .crate-lid, .reveal, .rc-inner, .crate { transition-duration: .01s; }
+            .particle { display: none; }
+        }
+            /* 📞 sesli oda + 🎵 müzik çubuğu */
+        #voiceBar, #musicBar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; padding:6px 10px; border-radius:10px; background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.2); font-size:13px; }
+        #voiceBar.hidden, #musicBar.hidden { display:none; }
+        .vchip { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:14px; background:rgba(255,255,255,0.12); border:2px solid transparent; }
+        .vchip.speaking { border-color:#2ecc71; background:rgba(46,204,113,0.25); }
+        .vbtn { border:none; border-radius:8px; padding:5px 10px; cursor:pointer; font-weight:bold; font-size:12px; background:rgba(255,255,255,0.2); color:#fff; }
+        .vbtn.red { background:#e74c3c; }
+        #voiceBtn.live { background:#2ecc71 !important; color:#000; }
+        #musicFrameWrap iframe { width:160px; height:90px; border:0; border-radius:8px; }
+</style>
+</head>
+<body>
+    <!-- ❄️ Kar Yağışı Canvas Arka Planı -->
+    <canvas id="snowCanvas"></canvas>
+
+    <div class="app-container">
+        
+        <div id="sidebar" class="glass-box hidden">
+            <div style="font-weight: bold; font-size: 16px; text-align: center; color: #00f2fe; margin-bottom: 5px;">🏎️ PROJECT TR</div>
+            
+            <div class="sidebar-title">Kanallar</div>
+            <div class="nav-item active" onclick="switchRoom('global', '🌐 Project TR')">
+                <span>🌐 Project TR</span>
+            </div>
+            <div class="nav-item" onclick="openBattleModal()">
+                <span>🏁 Battle Challenge</span>
+            </div>
+            <div class="nav-item" onclick="openGarageModal()" style="background: rgba(255, 193, 7, 0.2); border-color: #ffc107;">
+                <span>🚗 Garaj & Kutu Aç</span>
+            </div>
+            <div class="nav-item" onclick="openModModal()" style="background: rgba(255, 90, 90, 0.2); border-color: #ff5a5a;">
+                <span>🔧 Modifiye Garajı</span>
+            </div>
+            <div class="nav-item" onclick="openMarketModal()" style="background: rgba(180, 120, 255, 0.2); border-color: #b478ff;">
+                <span>🖼️ Arka Plan Marketi</span>
+            </div>
+                        <div class="nav-item" onclick="location.href='/gunluk.html'" style="background: rgba(60, 220, 140, 0.18); border-color: #3cdc8c;">
+                <span>🎁 Günlük Ödül</span>
+            </div>
+            <div class="nav-item" onclick="location.href='/kusbakisi.html'" style="background: rgba(255, 150, 60, 0.2); border-color: #ff9a3c;"><span>🏔️ Kuşbakışı Touge</span></div>
+  <div class="nav-item" onclick="location.href='/touge.html'" style="background: rgba(80, 170, 255, 0.2); border-color: #50aaff;">
+                <span>❄️ Kış Touge (Yarış)</span>
+            </div>
+            <div class="sidebar-title" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Özel Gruplar</span>
+                <button onclick="createNewGroup()" style="background: none; border: none; color: #ffeb3b; cursor: pointer; font-weight: bold; font-size:16px;" title="Yeni Grup Kur">+</button>
+            </div>
+            <div id="groupsSidebarList"></div>
+
+            <div class="sidebar-title">Özel Mesajlar (DM)</div>
+            <div id="dmSidebarList"></div>
+        </div>
+
+        <div id="lockScreen" class="glass-box center-screen">
+            <h2>📚 Fizik 11 - Ünite 2 Notları</h2>
+            <input id="pinInput" type="password" placeholder="Şifre..." />
+            <button class="aero-btn" onclick="checkPin()">Giriş Yap</button>
+            <p id="errorMsg" style="color: #ffdddd; display: none; margin: 0; font-size: 14px;">Hatalı şifre!</p>
+        </div>
+        
+        <div id="nicknameScreen" class="glass-box center-screen hidden">
+            <h2>🚗 Project TR // Nickname</h2>
+            <p style="font-size: 13px; margin: 0; color: rgba(255,255,255,0.9);">Bu cihaz için adını belirle (2 hafta değiştiremezsin):</p>
+            <input id="nicknameInput" type="text" placeholder="Kullanıcı adın..." autocomplete="off" />
+            <button class="aero-btn" onclick="setNickname()">Sisteme Gir</button>
+            <p id="nickErrorMsg" style="color: #ffdddd; display: none; margin: 0; font-size: 14px;"></p>
+        </div>
+
+        <div id="chatContainer" class="hidden">
+            <div class="chat-header" onclick="openGroupInfo()">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <img id="headerGroupIcon" src="" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid #fff;">
+                    <div>
+                        <h2 style="margin: 0; font-size: 16px; text-shadow: 0 1px 2px rgba(0,0,0,0.3);" id="currentRoomTitle">🌐 Project TR</h2>
+                        <span style="font-size: 11px; color: #ddd;" id="headerUserCount">Sohbeti görmek için tıkla</span>
+                    </div>
+                </div>
+                <div class="header-buttons" onclick="event.stopPropagation();">
+                    <!-- 🎵 Sade Ses Kaydırmalı Radyo Widget'ı -->
+                    <div style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.4); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
+                        <span style="font-size: 12px;">📻</span>
+                        <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.3" style="width: 60px; height: 4px; cursor: pointer;" title="Ses Seviyesi">
+                    </div>
+                    <button class="action-btn" onclick="openGarageModal()">🎁 <span id="myPointsBadge">0</span> P</button>
+                    <button id="voiceBtn" class="action-btn" onclick="window.__voiceToggle && window.__voiceToggle()" title="Sesli oda">📞</button>
+                    <button id="notifBtn" class="action-btn" onclick="toggleNotifications()">🔔</button>
+                </div>
+            </div>
+
+            <div id="voiceBar" class="hidden"></div>
+            <div id="musicBar" class="hidden"></div>
+            <div id="voiceAudio" style="position:absolute; width:0; height:0; overflow:hidden;"></div>
+
+            <div id="pinnedBar" class="hidden" onclick="openPinnedModal()">
+                <div id="pinnedContent"></div>
+            </div>
+            
+            <div id="chat" class="glass-box"></div>
+            
+            <form id="form" class="form-group">
+                <div id="mentionDropdown" class="mention-menu"></div>
+                
+                <div id="replyPreview" class="hidden">
+                    <div>
+                        <strong id="replyingToUser" style="color: #d1f8ff; font-size: 12px; display: block;"></strong>
+                        <span id="replyingToText" style="font-size: 13px; color: #eee;"></span>
+                    </div>
+                    <button type="button" id="cancelReply">&times;</button>
+                </div>
+
+                <div class="input-row">
+                    <input id="messageInput" type="text" placeholder="Mesajını yaz veya @etiketle..." autocomplete="off" />
+                    <button type="button" id="sttBtn" class="aero-btn" style="padding: 0 12px; font-size: 16px;" title="Konuşmayı Metne Çevir">🗣️ Yazı</button>
+                    <button type="button" id="micBtn" class="aero-btn" style="padding: 0 15px; font-size: 18px;" title="Basılı Tutarak Ses Kaydet">🎙️</button>
+                    <button class="aero-btn" type="submit">Gönder</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 🚗 GARAJ VE KUTU AÇMA MODALI -->
+
+        <div id="groupCreateOverlay" class="hidden">
+            <div class="group-info-modal">
+                <button class="close-btn" onclick="closeGroupCreate()">×</button>
+                <h3 style="margin:0">👥 Yeni Grup Kur</h3>
+                <input id="gcInput" class="gc-input" maxlength="30" placeholder="Grup adı (2-30 harf)" onkeydown="if(event.key==='Enter')submitGroupCreate()">
+                <div id="gcErr" style="color:#ff6b6b;font-size:13px;margin-top:8px;min-height:16px"></div>
+                <div style="display:flex;gap:8px;margin-top:10px">
+                    <button class="aero-btn" id="gcOk" style="flex:1" onclick="submitGroupCreate()">Kur</button>
+                    <button class="aero-btn" style="flex:1;background:#555" onclick="closeGroupCreate()">İptal</button>
+                </div>
+            </div>
+        </div>
+        <div id="marketOverlay" class="hidden">
+            <div class="group-info-modal" style="max-width:460px">
+                <button class="close-btn" onclick="closeMarket()">×</button>
+                <h3 style="margin:0">🖼️ Arka Plan Marketi</h3>
+                <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="mkPoints">0</b> · Satın al, seç, sohbet arka planın olsun.</div>
+                <div id="mkMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
+                <div id="mkGrid" class="mk-grid"></div>
+                <button class="mk-btn dim" style="background:#444;cursor:pointer" onclick="mkEquip('')">Arka planı kaldır</button>
+            </div>
+        </div>
+        <div id="modOverlay" class="hidden">
+            <div class="group-info-modal" style="max-width:460px">
+                <button class="close-btn" onclick="closeMod()">×</button>
+                <h3 style="margin:0">🔧 Modifiye Garajı</h3>
+                <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="modPoints">0</b> · Kalıcı, sadece Touge oyunlarında senin arabana işler.</div>
+                <div id="modMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
+                <div id="modBody"></div>
+            </div>
+        </div>
+        <div id="garageOverlay" class="hidden">
+            <div class="group-info-modal garage-modal">
+                <button class="close-btn" onclick="closeGarageModal()">×</button>
+                <h2 style="text-align: center; color: #ffeb3b; margin-top: 0;">🏎️ GARAJ & KUTU AÇILIMI</h2>
+                <p style="text-align: center; font-size: 12px; color: #aaa;">Puanın: <span id="garagePoints" style="color: #2ecc71; font-weight: bold;">0</span> Puan</p>
+
+                <div class="crate-stage" id="crateStage">
+                    <div class="crate-glow"></div>
+                    <div class="beam"></div>
+                    <div class="crate" id="crate">
+                        <div class="crate-lid">PROJECT TR</div>
+                        <div class="crate-body"><div class="crate-label">JDM<small>SANDIK</small></div></div>
+                    </div>
+                    <div class="reveal" id="reveal">
+                        <div class="reveal-badge" id="revealBadge"></div>
+                        <div class="rc-inner">
+                            <div class="rc-face rc-back">PROJECT TR</div>
+                            <div class="rc-face rc-front" id="revealFront"></div>
+                        </div>
+                    </div>
+                    <div class="particles" id="particles"></div>
+                </div>
+                <div class="g-result" id="gResult"></div>
+                <div class="g-actions">
+                    <button class="aero-btn open-btn" id="gOpenBtn" onclick="openMysteryBox()">🎁 Sandığı Aç (50 Puan)</button>
+                    <button class="g-skip hidden" id="gSkipBtn" onclick="skipCrateAnim()">⏭ Atla</button>
+                </div>
+                <div class="g-msg" id="gBoxMsg"></div>
+                <details class="odds"><summary>🎲 Çıkma oranları</summary><div id="oddsList"></div></details>
+
+                <div class="col-head"><span>Koleksiyonundaki Araçlar:</span><span class="g-small" id="colCount"></span></div>
+                <div class="col-grid" id="colGrid"></div>
+            </div>
+            <div class="lightbox hidden" id="gLightbox" onclick="this.classList.add('hidden')"></div>
+        </div>
+
+        <div id="groupInfoOverlay" class="hidden">
+            <div class="group-info-modal">
+                <button class="close-btn" onclick="closeGroupInfo()">×</button>
+                <img id="modalGroupIcon" src="" style="width: 100px; height: 100px; border-radius: 50%; margin: 0 auto 10px; display: block; object-fit: cover; border: 3px solid #4facfe;">
+                <h2 style="text-align: center; margin: 0 0 5px 0;">Project TR</h2>
+                <p style="text-align: center; font-size: 12px; color: #aaa; margin: 0 0 15px 0;">Senin Nickin: <span id="currentUserDisplay" style="color: #ffeb3b;"></span></p>
+
+                <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; margin-bottom: 15px;">
+                    <p style="font-size: 11px; margin: 0 0 5px 0; color: #ffeb3b; font-weight: bold;">👤 KİŞİSEL PROFİL FOTOĞRAFIN</p>
+                    <input id="myAvatarUrl" type="text" placeholder="Fotoğraf URL'si (İnternetten link yapıştır)" style="width: 100%; padding: 8px; font-size: 12px; margin-bottom: 5px; border-radius: 4px;">
+                    <button class="aero-btn" onclick="updateMyAvatar()" style="width: 100%; padding: 6px; font-size: 12px; border-radius: 4px;">Fotoğrafımı Güncelle</button>
+                    <button onclick="requestChangeNick()" style="width: 100%; margin-top: 5px; padding: 6px; font-size: 11px; border-radius: 4px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #aaa; cursor: pointer;">Nickimi Değiştir (2 Haftada Bir)</button>
+                </div>
+
+                <div style="background: rgba(255,193,7,0.15); padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #ffc107;">
+                    <p style="font-size: 11px; margin: 0 0 5px 0; color: #ffeb3b; font-weight: bold;">🔑 YÖNETİCİ OL</p>
+                    <input id="adminPinInput" type="password" placeholder="Yönetici Şifresi..." style="width: 100%; padding: 8px; font-size: 12px; margin-bottom: 5px; border-radius: 4px;">
+                    <button class="aero-btn" onclick="claimAdmin()" style="width: 100%; padding: 6px; font-size: 12px; border-radius: 4px; background: linear-gradient(to bottom, #ff9800, #f57c00);">Yönetici Yetkisini Al</button>
+                </div>
+
+                <div id="adminControls" class="hidden" style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #4facfe;">
+                    <p style="font-size: 11px; margin: 0 0 5px 0; color: #4facfe; font-weight: bold;">👑 GRUP YÖNETİCİ PANELİ</p>
+                    <input id="newIconUrl" type="text" placeholder="Yeni Grup Fotoğrafı URL'si" style="width: 100%; padding: 8px; font-size: 12px; margin-bottom: 5px; border-radius: 4px;">
+                    <button class="aero-btn" onclick="updateGroupIcon()" style="width: 100%; padding: 6px; font-size: 12px; border-radius: 4px;">Grup Fotoğrafını Değiştir</button>
+                </div>
+
+                <h3 style="margin: 0 0 10px 0; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">Kayıtlı Aktif Üyeler (<span id="userCount">0</span>)</h3>
+                <div id="participantsList" style="display: flex; flex-direction: column; gap: 5px;"></div>
+            </div>
+        </div>
+
+        <div id="pinnedMessagesOverlay" class="hidden">
+            <div class="group-info-modal">
+                <button class="close-btn" onclick="closePinnedModal()">×</button>
+                <h3 style="margin: 0 0 15px 0; text-align: center; color: #ffeb3b; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">📌 Sabitlenenler</h3>
+                <div id="pinnedMessagesList" style="display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; padding-right: 5px;"></div>
+            </div>
+        </div>
+
+        <div id="battleOverlay" class="hidden">
+            <div class="group-info-modal">
+                <button class="close-btn" onclick="closeBattleModal()">×</button>
+                <h2 style="text-align: center; color: #ff4757; margin-top: 0;">⚡ INITIAL D BATTLE</h2>
+                <p style="text-align: center; font-size: 12px; color: #aaa;">Rakibini Seç, Haritanı Belirle ve Yarış Teklifi Gönder!</p>
+                
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <label style="font-size: 12px; color: #ffeb3b;">Rakip Sürücü:</label>
+                    <select id="battleOpponentSelect" style="width: 100%;"></select>
+
+                    <label style="font-size: 12px; color: #ffeb3b;">Pist / Harita:</label>
+                    <select id="battleTrackSelect" style="width: 100%;">
+                        <option value="Akina Downhill">Akina Downhill</option>
+                        <option value="Gunsai Touge">Gunsai Touge</option>
+                        <option value="Shutoko Revival Project (SRP)">Shutoko Revival Project (SRP)</option>
+                        <option value="Nürburgring Nordschleife">Nürburgring Nordschleife</option>
+                    </select>
+
+                    <label style="font-size: 12px; color: #ffeb3b;">Yarış Sınıfı:</label>
+                    <input id="battleCarClass" type="text" placeholder="Örn: FR Mechanical / NA Class" value="FR Mechanical" />
+
+                    <button class="aero-btn" onclick="sendBattleChallenge()" style="background: linear-gradient(to bottom, #ff4757, #ff6b81); margin-top: 10px;">🔥 YARIŞ TEKLİFİNİ FIRLAT</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // ❄️ Kar Yağdırma Efekti Motoru
+        const snowCanvas = document.getElementById('snowCanvas');
+        const snowCtx = snowCanvas.getContext('2d');
+
+        function resizeSnowCanvas() {
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeSnowCanvas);
+        resizeSnowCanvas();
+
+        const snowflakes = [];
+        const maxSnowflakes = 60;
+
+        for (let i = 0; i < maxSnowflakes; i++) {
+            snowflakes.push({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * snowCanvas.height,
+                radius: Math.random() * 2.5 + 1,
+                density: Math.random() * maxSnowflakes,
+                speed: Math.random() * 0.5 + 0.5
+            });
+        }
+
+        function drawSnow() {
+            snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            snowCtx.fillStyle = "rgba(255, 255, 255, 0.7)";
+            snowCtx.beginPath();
+            for (let i = 0; i < snowflakes.length; i++) {
+                let f = snowflakes[i];
+                snowCtx.moveTo(f.x, f.y);
+                snowCtx.arc(f.x, f.y, f.radius, 0, Math.PI * 2, true);
+            }
+            snowCtx.fill();
+            updateSnow();
+        }
+
+        let snowAngle = 0;
+        function updateSnow() {
+            snowAngle += 0.01;
+            for (let i = 0; i < snowflakes.length; i++) {
+                let f = snowflakes[i];
+                f.y += f.speed;
+                f.x += Math.sin(snowAngle + f.density) * 0.5;
+
+                if (f.y > snowCanvas.height + 5) {
+                    snowflakes[i] = {
+                        x: Math.random() * snowCanvas.width,
+                        y: -10,
+                        radius: f.radius,
+                        density: f.density,
+                        speed: f.speed
+                    };
+                }
+            }
+        }
+        setInterval(drawSnow, 33);
+
+        // 🎵 Sade Arka Plan Radyo (sarkilar klasöründen sırayla ve pürüzsüz çalar)
+        const playlist = [
+            { title: "On The Moon", src: "/sarkilar/moon.mp3" },
+            { title: "FAITH", src: "/sarkilar/faith.mp3" },
+            { title: "Dive into Stream", src: "/sarkilar/dive.mp3" }
+        ];
+        let currentTrackIndex = 0;
+        const bgAudio = new Audio();
+        bgAudio.volume = 0.3;
+
+        function startBackgroundRadio() {
+            bgAudio.src = playlist[currentTrackIndex].src;
+            bgAudio.play().catch(() => {});
+        }
+
+        bgAudio.addEventListener('ended', () => {
+            currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+            bgAudio.src = playlist[currentTrackIndex].src;
+            bgAudio.play().catch(() => {});
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const volSlider = document.getElementById('volumeSlider');
+            if (volSlider) {
+                volSlider.addEventListener('input', (e) => {
+                    bgAudio.volume = e.target.value;
+                });
+            }
+        });
+
+        // --- UYGULAMA KODLARI ---
+        const SECRET_PIN = "1992";
+        
+        let myUsername = localStorage.getItem('project_tr_username') || ''; 
+        let myAvatar = localStorage.getItem('project_tr_avatar') || '';
+        let myPoints = 0;
+        let myInventory = [];
+        let notificationsEnabled = false;
+        let allKnownUsers = new Set();
+        let knownProfiles = {}; 
+        let currentGroupSettings = { icon: '', admins: [] };
+        let activeGroups = [];
+        let pinnedMessages = new Map(); 
+        let currentReplyData = null;
+        let currentRoom = 'global';
+
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        const socket = io();
+        const standardSound = new Audio('https://actions.google.com/sounds/v1/water/water_drop.ogg');
+        const mentionSound = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+
+        function unlockAudio() {
+            standardSound.play().then(() => { standardSound.pause(); standardSound.currentTime = 0; }).catch(()=>{});
+            mentionSound.play().then(() => { mentionSound.pause(); mentionSound.currentTime = 0; }).catch(()=>{});
+            startBackgroundRadio(); // Şifre girilip girildiğinde radyo otomatik başlar
+        }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => { document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight; });
+        }
+
+        function getAvatarHtml(user, size = 32) {
+            const avatarUrl = knownProfiles[user];
+            if (avatarUrl) return `<img src="${escapeHtml(avatarUrl)}" style="width: ${size}px; height: ${size}px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">`;
+            else return `<div style="width: ${size}px; height: ${size}px; border-radius: 50%; background: #00b4d8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: ${size/2}px; font-weight: bold; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">${user.charAt(0).toUpperCase()}</div>`;
+        }
+
+        socket.on('group_settings', (settings) => {
+            currentGroupSettings = settings;
+            document.getElementById('headerGroupIcon').src = settings.icon;
+            document.getElementById('modalGroupIcon').src = settings.icon;
+            renderGroupsSidebar(); 
+            if (!document.getElementById('groupInfoOverlay').classList.contains('hidden')) renderParticipants();
+        });
+
+        socket.on('update_groups', (groups) => {
+            activeGroups = groups;
+            renderGroupsSidebar();
+        });
+
+        function renderGroupsSidebar() {
+            const list = document.getElementById('groupsSidebarList');
+            list.innerHTML = '';
+            const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+            
+            activeGroups.forEach(g => {
+                const item = document.createElement('div');
+                item.className = 'nav-item';
+                if(currentRoom === g.roomId) item.classList.add('active');
+                
+                item.onclick = (e) => {
+                    if (e.target.tagName !== 'BUTTON') switchRoom(g.roomId, `👥 ${g.name}`);
+                };
+                
+                let html = `<span>👥 ${escapeHtml(g.name)}</span>`;
+                
+                if(amIAdmin || g.owner === myUsername) {
+                    html += `<button onclick="deleteGroup('${g.roomId}')" style="background:none; border:none; color:#ff4757; font-weight:bold; cursor:pointer; font-size:16px;" title="Grubu Tamamen Sil">X</button>`;
+                }
+                
+                item.innerHTML = html;
+                list.appendChild(item);
+            });
+        }
+
+        function createNewGroup() {
+            document.getElementById('gcInput').value = '';
+            document.getElementById('gcErr').textContent = '';
+            document.getElementById('gcOk').disabled = false;
+            document.getElementById('groupCreateOverlay').classList.remove('hidden');
+            setTimeout(() => document.getElementById('gcInput').focus(), 50);
+        }
+        function closeGroupCreate() { document.getElementById('groupCreateOverlay').classList.add('hidden'); }
+        function submitGroupCreate() {
+            const name = document.getElementById('gcInput').value.trim();
+            const err = document.getElementById('gcErr'), ok = document.getElementById('gcOk');
+            if (name.length < 2) { err.textContent = 'Grup adı en az 2 harf olmalı.'; return; }
+            if (!myUsername) { err.textContent = 'Önce giriş yapmalısın.'; return; }
+            ok.disabled = true; err.textContent = 'Kuruluyor...';
+            let done = false;
+            const t = setTimeout(() => { if (!done) { ok.disabled = false; err.textContent = 'Sunucudan cevap gelmedi, tekrar dene.'; } }, 8000);
+            socket.emit('create_group', name, (r) => {
+                done = true; clearTimeout(t); ok.disabled = false;
+                if (r && r.success) { closeGroupCreate(); switchRoom(r.roomId, '👥 ' + r.name); }
+                else err.textContent = (r && r.message) || 'Grup kurulamadı.';
+            });
+        }
+
+        function deleteGroup(roomId) {
+            if(confirm("Bu grubu tamamen silmek istediğine emin misin? İçindeki tüm mesajlar yok olacak!")) {
+                socket.emit('delete_group', roomId);
+            }
+        }
+
+        socket.on('group_deleted', (fallbackRoom) => {
+            if (currentRoom !== 'global') {
+                alert("Bulunduğun grup yönetici tarafından silindi, ana sohbete yönlendiriliyorsun.");
+                switchRoom(fallbackRoom, '🌐 Project TR');
+            }
+        });
+
+        function openGroupInfo() {
+            document.getElementById('groupInfoOverlay').classList.remove('hidden');
+            document.getElementById('myAvatarUrl').value = localStorage.getItem('project_tr_avatar') || '';
+            if (currentGroupSettings.admins.includes(myUsername)) document.getElementById('adminControls').classList.remove('hidden');
+            else document.getElementById('adminControls').classList.add('hidden');
+            renderParticipants();
+        }
+
+        function closeGroupInfo() { document.getElementById('groupInfoOverlay').classList.add('hidden'); document.getElementById('newIconUrl').value = ''; }
+        
+        // 🚗 GARAJ & SANDIK (KUTU) SİSTEMİ
+        const BOX_PRICE = 50;
+        // Her kartın KENDİ çıkma ağırlığı: sayı küçüldükçe kart nadirleşir
+        const RARITY = {
+            normal:     { label: 'Normal',     weight: 9,   order: 1 },
+            rare:       { label: 'Rare',       weight: 5,   order: 2 },
+            super_rare: { label: 'Super Rare', weight: 3,   order: 3 },
+            ultra_rare: { label: 'Ultra Rare', weight: 1.8, order: 4 },
+            mythic:     { label: 'Mythic',     weight: 0.9, order: 5 },
+            limited:    { label: 'Limited',    weight: 0.4, order: 6 },
+            blup:       { label: 'BLUP BLUP',  weight: 1.0, order: 7 }
+        };
+        // Görseller: public/cars/<id>.webp
+        const CARDS = [
+            { id: 'subaru_spec_d',      name: 'Subaru Impreza WRX STI Spec D',         series: 'Limited',           rarity: 'limited' },
+            { id: 'subaru_cs400',       name: 'Subaru Impreza WRX STI Cosworth CS400', series: 'Limited',           rarity: 'limited' },
+            { id: 'civic_ek9',          name: 'Honda Civic EK9',                       series: 'Track Edition',     rarity: 'mythic' },
+            { id: 'r25_turbo',          name: 'Renault 25 V6 Turbo',                   series: 'V6 Legend',         rarity: 'mythic' },
+            { id: 'r12_gordini',        name: 'Renault 12 Gordini',                    series: 'Rally Legend',      rarity: 'ultra_rare' },
+            { id: 'r12_sw',             name: 'Renault 12 SW',                         series: 'TR Legend',         rarity: 'ultra_rare' },
+            { id: 'r21_turbo',          name: 'Renault 21 Turbo',                      series: "80's Turbo",        rarity: 'ultra_rare' },
+            { id: 'r5_turbo',           name: 'Renault 5 Turbo',                       series: 'Rally Legend',      rarity: 'ultra_rare' },
+            { id: 'civic_eg6',          name: 'Honda Civic EG6',                       series: 'Initial D Edition', rarity: 'super_rare' },
+            { id: 'renault_filante',    name: 'Renault Filante',                       series: 'Aurora Flagship',   rarity: 'rare' },
+            { id: 'r12_gts',            name: 'Renault 12 GTS',                        series: 'TR Sedans',         rarity: 'rare' },
+            { id: 'r19_europa',         name: 'Renault 19 Europa',                     series: 'TR Legend',         rarity: 'rare' },
+            { id: 'clio_esprit_alpine', name: 'Renault Clio Esprit Alpine',            series: 'Daily Hatch',       rarity: 'normal' },
+            { id: 'clio_6',             name: 'Renault Clio 6',                        series: 'Hatch Daily',       rarity: 'normal' },
+            { id: 'twingo_etech',       name: 'Renault Twingo E-Tech',                 series: 'Retro EV',          rarity: 'normal' },
+            { id: 'tofas_dogan_slx',    name: 'Tofaş Doğan SLX',                       series: 'Türk Modifiyeleri', rarity: 'normal' },
+            { id: 'civic_es',           name: 'Honda Civic',                           series: 'Türk Modifiyeleri', rarity: 'normal' },
+            { id: 'r5_etech',           name: 'Renault 5 E-Tech',                      series: 'Retro Hatch',       rarity: 'normal' },
+            { id: 'twingo_90s',         name: 'Renault Twingo',                        series: "90's Icon",         rarity: 'normal' },
+            { id: 'kia_carnival',       name: 'Kia Carnival',                          series: 'MPV Power',         rarity: 'blup' },
+            { id: 'anadol_stc16', name: 'Anadol STC-16', series: 'Süper Türk Canavarı', rarity: 'limited' },
+            { id: 'anadol_a1', name: 'Anadol A1', series: 'Türk Klasikleri', rarity: 'limited' },
+            { id: 'clio_rs', name: 'Renault Clio RS', series: 'Ultra HotHatch', rarity: 'ultra_rare' },
+            { id: 'clio_v6', name: 'Renault Clio V6', series: 'Mythic Mid-Engine', rarity: 'mythic' },
+            { id: 'clio_williams', name: 'Renault Clio Williams', series: 'HotHatch', rarity: 'mythic' },
+            { id: 'dacia_1310', name: 'Dacia 1310', series: 'Türkiye Klasikleri', rarity: 'mythic' },
+            { id: 'fiat_doblo', name: 'Fiat Doblo', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'doblo_sandstorm', name: 'Fiat Doblo Sandstorm 4x4', series: 'Türkiye Motor Sporları', rarity: 'limited' },
+            { id: 'ferrari_dino', name: 'Ferrari Dino 246', series: 'Classic Ferrari', rarity: 'limited' },
+            { id: 'fiat_131', name: 'Fiat 131 S1600', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'fiat_131_abarth', name: 'Fiat 131 Abarth Rally', series: 'Rally Legends', rarity: 'mythic' },
+            { id: 'fiat_coupe', name: 'Fiat Coupe 20V Turbo Plus', series: 'Street Killers', rarity: 'mythic' },
+            { id: 'fiat_tempra', name: 'Fiat Tempra', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'ford_escort_mk1', name: 'Ford Escort Mk1', series: 'Old Dailys', rarity: 'normal' },
+            { id: 'ford_escort_rs', name: 'Ford Escort RS Cosworth', series: 'Race Edge', rarity: 'ultra_rare' },
+            { id: 'ford_focus_st', name: 'Ford Focus ST', series: 'HotHatch', rarity: 'ultra_rare' },
+            { id: 'ford_sierra_rs', name: 'Ford Sierra RS Cosworth', series: 'Race Edge', rarity: 'ultra_rare' },
+            { id: 'ford_taunus', name: 'Ford Taunus', series: 'Türkiye Yolları', rarity: 'normal' },
+            { id: 'honda_crv_2015', name: 'Honda CR-V (2015)', series: 'Günlük SUV', rarity: 'normal' },
+            { id: 'leyland_mini', name: 'Leyland Mini 1000', series: 'İngiliz Klasikleri', rarity: 'ultra_rare' },
+            { id: 'megane4_rs', name: 'Renault Megane 4 R.S.', series: 'Hot Hatch', rarity: 'rare' },
+            { id: 'megane2_rs', name: 'Renault Megane 2 R.S.', series: 'Hot Hatch', rarity: 'mythic' },
+            { id: 'renault_sport_rs01', name: 'Renault Sport R.S. 01', series: 'Race Edge', rarity: 'limited' },
+            { id: 'honda_crv_2002', name: 'Honda CR-V (2002)', series: 'Günlük SUV', rarity: 'normal' },
+            { id: 'bmw_e46_coupe', name: 'BMW E46 Coupe', series: 'Street İcons', rarity: 'ultra_rare' },
+            { id: 'ferrari_f40', name: 'Ferrari F40', series: 'Supercar Legend', rarity: 'limited' },
+            { id: 'fiat_131_abarth_kirmizi', name: 'Fiat 131 Abarth Rally (Kırmızı)', series: 'Rally Legends', rarity: 'ultra_rare' },
+            { id: 'golf_r', name: 'Volkswagen Golf R', series: 'HotHatch', rarity: 'super_rare' },
+            { id: 'honda_civic_eg', name: 'Honda Civic EG', series: 'Türk Modifiyeleri', rarity: 'super_rare' },
+            { id: 'honda_hrv', name: 'Honda HR-V', series: 'Daily SUV', rarity: 'normal' },
+            { id: 'hyundai_i20n', name: 'Hyundai i20 N', series: 'Daily Hot Hatch', rarity: 'rare' },
+            { id: 'koenigsegg_agera_r', name: 'Koenigsegg Agera R', series: 'Hypercar', rarity: 'limited' },
+            { id: 'bmw_m3_e36', name: 'BMW M3 E36 Coupe', series: 'Türk Modifiyeleri', rarity: 'ultra_rare' },
+            { id: 'mercedes_amg_gt63', name: 'Mercedes-AMG GT 63', series: 'Supercar', rarity: 'mythic' },
+            { id: 'mazda_rx7_fd', name: 'Mazda RX-7 FD', series: 'Initial D Edition', rarity: 'mythic' },
+            { id: 'tofas_murat_131', name: 'Tofaş Murat 131', series: 'Türk Modifiyeleri', rarity: 'normal' },
+            { id: 'toyota_gr_yaris', name: 'Toyota GR Yaris', series: 'Rally Hatch', rarity: 'mythic' },
+            { id: 'toyota_corolla_2014', name: 'Toyota Corolla (2014)', series: 'Compact Sedan', rarity: 'normal' },
+            { id: 'aston_martin_dbs770', name: 'Aston Martin DBS 770 Ultimate', series: 'V12 Super GT', rarity: 'limited' },
+            { id: 'audi_a3_sportback', name: 'Audi A3 Sportback', series: 'Compact Hatchback', rarity: 'normal' },
+            { id: 'audi_rs3', name: 'Audi RS3 Sportback', series: 'Hyper Hatch', rarity: 'limited' },
+            { id: 'audi_r8_v10', name: 'Audi R8 V10 Performance', series: 'V10 Supercar', rarity: 'limited' },
+            { id: 'byd_seal', name: 'BYD Seal', series: 'Electric Sports Sedan', rarity: 'limited' },
+            { id: 'renault_9_broadway', name: 'Renault 9 Broadway', series: 'Classic Sedan', rarity: 'normal' },
+            { id: 'bugatti_chiron_ss', name: 'Bugatti Chiron Super Sport 300+', series: "World's Fastest", rarity: 'limited' },
+            { id: 'citroen_c3_2005', name: 'Citroën C3 (2005)', series: 'Urban Hatchback', rarity: 'normal' },
+            { id: 'corvette_c6_z06', name: 'Corvette C6 Z06', series: 'American Sports Car', rarity: 'limited' },
+            { id: 'dodge_viper_gts', name: 'Dodge Viper GTS', series: 'American Legend', rarity: 'limited' },
+            { id: 'mondial_drift_l', name: 'Mondial 125 Drift L', series: '125cc Touring', rarity: 'normal' },
+            { id: 'fiat_egea_sedan', name: 'Fiat Egea Sedan', series: 'Compact Sedan', rarity: 'normal' },
+            { id: 'fiat_linea', name: 'Fiat Linea', series: 'Compact Sedan', rarity: 'normal' },
+            { id: 'ford_f150', name: 'Ford F-150', series: 'Pickup Truck', rarity: 'ultra_rare' },
+            { id: 'ford_transit', name: 'Ford Transit', series: 'Commercial Van', rarity: 'normal' },
+            { id: 'vw_golf_75', name: 'Volkswagen Golf 7.5', series: 'Compact Hatchback', rarity: 'normal' },
+            { id: 'gma_t50', name: 'GMA T.50 (Gordon Murray)', series: 'Analog Hypercar', rarity: 'limited' },
+            { id: 'holden_commodore_ss', name: 'Holden Commodore SS-V Redline', series: 'V8 Muscle Sedan', rarity: 'limited' },
+            { id: 'honda_nbox', name: 'Honda N-Box', series: 'Kei Car', rarity: 'normal' },
+            { id: 'honda_nsx_na1', name: 'Honda NSX (NA1)', series: 'JDM Legend', rarity: 'limited' },
+            { id: 'tofas_kartal_slx', name: 'Tofaş Kartal SLX', series: 'Classic Station Wagon', rarity: 'normal' },
+            { id: 'koenigsegg_jesko', name: 'Koenigsegg Jesko', series: 'Hypercar', rarity: 'limited' },
+            { id: 'lamborghini_gallardo', name: 'Lamborghini Gallardo', series: 'V10 Supercar', rarity: 'ultra_rare' },
+            { id: 'lamborghini_huracan', name: 'Lamborghini Huracán', series: 'V10 Supercar', rarity: 'limited' },
+            { id: 'lamborghini_urus', name: 'Lamborghini Urus', series: 'Super SUV', rarity: 'limited' },
+            { id: 'nissan_silvia_s15', name: 'Nissan Silvia S15', series: 'JDM Legend', rarity: 'limited' },
+            { id: 'onuk_sazan_lm', name: 'Onuk Sazan LM', series: 'Türk Süper Spor', rarity: 'limited' },
+            { id: 'opel_corsa_d', name: 'Opel Corsa D', series: 'Compact Hatchback', rarity: 'normal' },
+            { id: 'peugeot_partner_tepee', name: 'Peugeot Partner Tepee', series: 'Compact Commercial', rarity: 'normal' },
+            { id: 'peugeot_203', name: 'Peugeot 203', series: 'Vintage Classic', rarity: 'normal' },
+            { id: 'renault_boreal', name: 'Renault Boreal', series: 'C-SUV', rarity: 'ultra_rare' },
+            { id: 'renault_5_duz', name: 'Renault 5', series: 'Classic Hatchback', rarity: 'normal' },
+            { id: 'renault_duster', name: 'Renault Duster', series: 'Off-Road SUV', rarity: 'rare' },
+            { id: 'suzuki_swift', name: 'Suzuki Swift', series: 'City Hatchback', rarity: 'normal' },
+            { id: 'tesla_roadster', name: 'Tesla Roadster', series: 'Electric Hypercar', rarity: 'limited' },
+            { id: 'togg_t10x', name: 'Togg T10X', series: 'Electric SUV', rarity: 'limited' },
+            { id: 'toyota_yaris', name: 'Toyota Yaris', series: 'City Hatchback', rarity: 'normal' },
+            { id: 'vw_touareg_w12', name: 'Volkswagen Touareg W12', series: 'High-Performance SUV', rarity: 'limited' },
+            { id: 'volvo_850_t5r', name: 'Volvo 850 T-5R', series: 'Turbo Legend', rarity: 'ultra_rare' },
+            { id: 'volvo_xc40', name: 'Volvo XC40', series: 'Compact Luxury SUV', rarity: 'ultra_rare' },
+            { id: 'volvo_xc90', name: 'Volvo XC90', series: 'Luxury SUV', rarity: 'ultra_rare' },
+            { id: 'nissan_s30z_devil', name: 'Nissan S30Z Devil Z', series: 'Wangan Midnight', rarity: 'limited' }
+        ];
+        const CARD_BY_ID = {};
+        CARDS.forEach(c => { CARD_BY_ID[c.id] = c; });
+        const CAR_FILES = {"anadol_stc16": "AnadolSTC", "anadol_a1": "Anadol_a1", "clio_rs": "CLİORS", "clio_v6": "ClioV6", "clio_williams": "ClioWilliams", "dacia_1310": "Dacia1300", "fiat_doblo": "DobloDüz", "doblo_sandstorm": "DobloSandStorm", "ferrari_dino": "FerrariDino", "fiat_131": "Fiat131", "fiat_131_abarth": "Fiat131Abarth", "fiat_coupe": "FiatCoupe", "fiat_tempra": "FiatTempra", "ford_escort_mk1": "FordEscort", "ford_escort_rs": "FordEscortRS", "ford_focus_st": "FordFocusST", "ford_sierra_rs": "FordSierraCosworthRS", "ford_taunus": "FordTaunus", "honda_crv_2015": "Honda_CRV", "leyland_mini": "Leyland_mini", "megane4_rs": "Megane4RS", "megane2_rs": "MeganeRS", "renault_sport_rs01": "RenaultSportsR.S.01", "honda_crv_2002": "cr-v", "bmw_e46_coupe": "e46", "ferrari_f40": "f40", "fiat_131_abarth_kirmizi": "fiat131ygrt", "golf_r": "golfr", "honda_civic_eg": "honda eg(_^^_)", "honda_hrv": "hr-v", "hyundai_i20n": "i20n", "koenigsegg_agera_r": "koenigsegg agera r", "bmw_m3_e36": "m3", "mercedes_amg_gt63": "mercedesamg", "mazda_rx7_fd": "rx-7", "tofas_murat_131": "tofaş murat", "toyota_gr_yaris": "yaris", "toyota_corolla_2014": "2014Corolla", "aston_martin_dbs770": "AstonMartinDBS770", "audi_a3_sportback": "AudiA3 (2)", "audi_rs3": "AudiA3", "audi_r8_v10": "AudiR8 (1)", "byd_seal": "BYDSeal", "renault_9_broadway": "Broadway", "bugatti_chiron_ss": "BugattiChiron", "citroen_c3_2005": "CitroenC3", "corvette_c6_z06": "CorvetteC6", "dodge_viper_gts": "DodgeViperGTS", "mondial_drift_l": "DriftL", "fiat_egea_sedan": "EgeaSedan", "fiat_linea": "FiatLinea", "ford_f150": "FordF-150 (2)", "ford_transit": "FordTransit", "vw_golf_75": "Golf7.5", "gma_t50": "GordonMurray (1)", "holden_commodore_ss": "HoldenCommodore", "honda_nbox": "HondaNBox", "honda_nsx_na1": "HondaNSX", "tofas_kartal_slx": "KartalSLX", "koenigsegg_jesko": "KoenigseggJesko", "lamborghini_gallardo": "LamborghiniGallardo", "lamborghini_huracan": "LamborghiniHuracan", "lamborghini_urus": "LamborghiniUrus (1)", "nissan_silvia_s15": "NissanSilviaS15", "onuk_sazan_lm": "OnukSazan", "opel_corsa_d": "OpelCorsaD (1)", "peugeot_partner_tepee": "PejoPartner", "peugeot_203": "Peugeot203", "renault_boreal": "Renault boreal", "renault_5_duz": "Renault5Düz", "renault_duster": "RenaultDuster", "suzuki_swift": "Suzukiswift (1)", "tesla_roadster": "TeslaRoadster", "togg_t10x": "Toggt10x (1)", "toyota_yaris": "ToyotaYarisNormal", "vw_touareg_w12": "VolkswagenTouaregw12", "volvo_850_t5r": "Volvo850", "volvo_xc40": "VolvoXC40", "volvo_xc90": "VolvoXC90", "nissan_s30z_devil": "WanganS30Z"};   // yeni kartların dosya adları (id -> public/cars/<dosya>.webp)
+        const cardImage = (id) => '/cars/' + encodeURIComponent(CAR_FILES[id] || id) + '.webp';
+        const cardWeight = (c) => RARITY[c.rarity].weight;
+
+        // Koleksiyon bu tarayıcıda (localStorage) kullanıcı adına göre saklanır
+        const cardsKey = () => 'project_tr_cards_v1_' + (myUsername || '');
+        function loadCards() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(cardsKey()) || '{}');
+                const out = {};
+                Object.keys(raw).forEach(id => { const n = parseInt(raw[id], 10); if (CARD_BY_ID[id] && n > 0) out[id] = n; });
+                return out;
+            } catch (e) { return {}; }
+        }
+        function saveCards(obj) { try { localStorage.setItem(cardsKey(), JSON.stringify(obj)); } catch (e) {} }
+
+        function pickCard() {
+            const total = CARDS.reduce((s, c) => s + cardWeight(c), 0);
+            let r = (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * total;
+            for (const c of CARDS) { r -= cardWeight(c); if (r < 0) return c; }
+            return CARDS[CARDS.length - 1];
+        }
+
+        function mk(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text != null) e.textContent = text;
+            return e;
+        }
+
+        function cardFace(card, kind) {
+            // Görsel yoksa (henüz yüklenmediyse) kart adıyla yedek yüz gösterir
+            const wrap = mk('div', null);
+            wrap.style.cssText = 'width:100%;height:100%;';
+            const img = document.createElement('img');
+            img.alt = card.name; img.src = cardImage(card.id);
+            if (kind === 'slot') img.loading = 'lazy';
+            img.addEventListener('error', () => {
+                const fb = mk('div', kind === 'slot' ? 'slot-fallback' : 'rc-fallback');
+                fb.append(mk('span', null, card.name), mk('small', null, RARITY[card.rarity].label));
+                img.replaceWith(fb);
+            });
+            wrap.appendChild(img);
+            return wrap;
+        }
+
+        function renderOdds() {
+            const box = document.getElementById('oddsList');
+            if (!box || box.childElementCount) return;
+            const total = CARDS.reduce((s, c) => s + cardWeight(c), 0);
+            const groups = {};
+            CARDS.forEach(c => { const g = groups[c.rarity] || (groups[c.rarity] = { n: 0, w: 0 }); g.n++; g.w += cardWeight(c); });
+            Object.keys(groups).sort((a, b) => RARITY[a].order - RARITY[b].order).forEach(k => {
+                const pct = groups[k].w / total * 100;
+                const row = mk('div', 'odds-row r-' + k);
+                const left = mk('span'); left.appendChild(mk('span', 'dot')); left.append(`${RARITY[k].label} (${groups[k].n} kart)`);
+                row.append(left, mk('b', null, pct.toFixed(pct < 10 ? 2 : 1) + '%'));
+                box.appendChild(row);
+            });
+            box.appendChild(mk('div', 'g-small', 'Aynı karttan birden fazla çıkabilir (x2, x3...).'));
+        }
+
+        function renderCollection() {
+            const grid = document.getElementById('colGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            const owned = loadCards();
+            let have = 0;
+            CARDS.slice().sort((a, b) => RARITY[a.rarity].order - RARITY[b.rarity].order || a.name.localeCompare(b.name, 'tr')).forEach(c => {
+                const n = owned[c.id] || 0;
+                let slot;
+                if (n > 0) {
+                    have++;
+                    slot = mk('div', 'slot r-' + c.rarity);
+                    slot.appendChild(cardFace(c, 'slot'));
+                    if (n > 1) slot.appendChild(mk('div', 'cnt', 'x' + n));
+                    slot.addEventListener('click', () => showLightbox(c, n));
+                } else {
+                    slot = mk('div', 'slot locked r-' + c.rarity);
+                    slot.append(mk('div', 'q', '?'), mk('div', 'rl', RARITY[c.rarity].label));
+                }
+                grid.appendChild(slot);
+            });
+            document.getElementById('colCount').textContent = `${have} / ${CARDS.length}`;
+        }
+
+        function showLightbox(c, n) {
+            const lb = document.getElementById('gLightbox');
+            lb.className = 'lightbox r-' + c.rarity;
+            lb.innerHTML = '';
+            const img = document.createElement('img'); img.src = cardImage(c.id); img.alt = c.name;
+            lb.append(img, mk('div', 'lt', c.name), mk('div', 'ls', `${RARITY[c.rarity].label} · ${c.series} · Sende: ${n} adet`));
+        }
+
+        // --- Sandık animasyonu ---
+        let crateBusy = false, crateSkip = false, crateWake = null;
+        const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function crateStep(ms) {
+            if (crateSkip) return Promise.resolve();
+            if (reduceMotion()) ms = Math.min(ms, 120);
+            return new Promise(resolve => {
+                const t = setTimeout(done, ms);
+                function done() { clearTimeout(t); crateWake = null; resolve(); }
+                crateWake = done;
+            });
+        }
+        function skipCrateAnim() { crateSkip = true; if (crateWake) crateWake(); }
+
+        function resetCrateStage() {
+            document.getElementById('crateStage').className = 'crate-stage';
+            document.getElementById('crate').className = 'crate';
+            document.getElementById('reveal').className = 'reveal';
+            document.getElementById('particles').innerHTML = '';
+            document.getElementById('gResult').innerHTML = '';
+            document.getElementById('gBoxMsg').textContent = '';
+        }
+
+        function crateBurst(rarityKey) {
+            if (reduceMotion()) return;
+            const box = document.getElementById('particles');
+            const n = rarityKey === 'normal' ? 14 : 30;
+            for (let i = 0; i < n; i++) {
+                const p = mk('div', 'particle');
+                const ang = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 150;
+                p.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+                p.style.setProperty('--dy', (Math.sin(ang) * dist - 40) + 'px');
+                p.style.width = p.style.height = (5 + Math.random() * 7) + 'px';
+                box.appendChild(p);
+            }
+            setTimeout(() => { box.innerHTML = ''; }, 1400);
+        }
+
+
+        // ===== 🖼️ ARKA PLAN MARKETİ =====
+        let mkItems = [];
+        function applyBgNow(b) {
+            try { localStorage.setItem('project_tr_bg', JSON.stringify(b || {})); } catch (e) {}
+            let st = document.getElementById('bgStyle');
+            if (!st) { st = document.createElement('style'); st.id = 'bgStyle'; document.head.appendChild(st); }
+            let bg = '';
+            if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
+            else if (b && /^#[0-9a-fA-F]{3,8}$/.test(b.css || '')) bg = b.css;
+            else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
+            st.textContent = bg ? 'body{background:' + bg + ' !important;}' : '';
+        }
+        function openMarketModal() {
+            document.getElementById('mkPoints').textContent = myPoints;
+            document.getElementById('mkMsg').textContent = 'Yükleniyor...';
+            document.getElementById('marketOverlay').classList.remove('hidden');
+            mkLoad();
+        }
+        function closeMarket() { document.getElementById('marketOverlay').classList.add('hidden'); }
+        function mkLoad() {
+            socket.emit('shop_list', { scope: 'market' }, (r) => {
+                const msg = document.getElementById('mkMsg');
+                if (!r || !r.success) { msg.textContent = (r && r.message) || 'Market açılamadı.'; return; }
+                msg.textContent = '';
+                mkItems = r.items || [];
+                if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); document.getElementById('mkPoints').textContent = myPoints; }
+                window.mkEquipped = r.equipped || '';
+                mkRender(r);
+            });
+        }
+        function mkRender(r) {
+            const g = document.getElementById('mkGrid'); g.innerHTML = '';
+            const owned = (r && r.owned) || [];
+            mkItems.forEach(it => {
+                const isOwned = it.owned || owned.includes(it.id);
+                const isOn = (window.mkEquipped === it.id);
+                const d = document.createElement('div'); d.className = 'mk-card';
+                const sw = document.createElement('div'); sw.className = 'mk-sw';
+                sw.style.background = it.css ? it.css : 'url("' + it.file + '") center/cover';
+                d.appendChild(sw);
+                const nm = document.createElement('div'); nm.innerHTML = escapeHtml(it.name) + (it.event ? '<span class="mk-badge">ETKİNLİK</span>' : '');
+                d.appendChild(nm);
+                const b = document.createElement('button'); b.className = 'mk-btn';
+                if (isOn) { b.textContent = '✔ Seçili'; b.classList.add('on'); b.onclick = () => mkEquip(''); }
+                else if (isOwned) { b.textContent = 'Seç'; b.onclick = () => mkEquip(it.id); }
+                else { b.textContent = 'Satın al (' + it.price + ' P)'; b.onclick = () => mkBuy(it.id); }
+                d.appendChild(b); g.appendChild(d);
+            });
+        }
+        function mkBuy(id) {
+            socket.emit('shop_buy', id, (r) => {
+                const msg = document.getElementById('mkMsg');
+                if (r && r.success) { if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); document.getElementById('mkPoints').textContent = myPoints; } msg.textContent = 'Satın alındı ✅'; mkEquip(id); }
+                else msg.textContent = (r && r.message) || 'Satın alınamadı.';
+            });
+        }
+        function mkEquip(id) {
+            socket.emit('shop_equip', id, (r) => {
+                const msg = document.getElementById('mkMsg');
+                if (r && r.success) { applyBgNow(r.css ? { css: r.css } : (r.file ? { file: r.file } : {})); mkLoad(); }
+                else msg.textContent = (r && r.message) || 'Seçilemedi.';
+            });
+        }
+
+        // ===== 🔧 MODİFİYE GARAJI =====
+        const MOD_UI = {
+            engine: { name: '🏎️ Motor',  fx: ['+%3 tepe hız', '+%6 tepe hız', '+%9 tepe hız'] },
+            tires:  { name: '🛞 Lastik', fx: ['+%4 yol tutuş', '+%8 yol tutuş', '+%12 yol tutuş'] },
+            turbo:  { name: '💨 Turbo',  fx: ['%6 hızlı çıkış', '%12 hızlı çıkış', '%18 hızlı çıkış'] }
+        };
+        let modState = { mods: {}, parts: null }, modSel = null;
+        function openModModal() {
+            document.getElementById('modPoints').textContent = myPoints;
+            document.getElementById('modMsg').textContent = 'Yükleniyor...';
+            document.getElementById('modOverlay').classList.remove('hidden');
+            socket.emit('mods_get', (r) => {
+                if (!r || !r.success) { document.getElementById('modMsg').textContent = (r && r.message) || 'Açılamadı.'; return; }
+                document.getElementById('modMsg').textContent = '';
+                modState = { mods: r.mods || {}, parts: r.parts };
+                if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); }
+                try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(modState.mods)); } catch (e) {}
+                modRender();
+            });
+        }
+        function closeMod() { document.getElementById('modOverlay').classList.add('hidden'); }
+        function modRender() {
+            document.getElementById('modPoints').textContent = myPoints;
+            const body = document.getElementById('modBody'); body.innerHTML = '';
+            const have = loadCards(); const ids = CARDS.filter(c => have[c.id]).map(c => c.id);
+            if (!ids.length) { body.innerHTML = '<div style="margin-top:12px;font-size:13px">Henüz arabanın yok kanka. Garajdan sandık aç! 🎁</div>'; return; }
+            if (!modSel || !ids.includes(modSel)) modSel = null;
+            ids.forEach(id => {
+                const c = CARD_BY_ID[id]; const m = modState.mods[id] || {};
+                const tot = (m.engine || 0) + (m.tires || 0) + (m.turbo || 0);
+                const row = document.createElement('div'); row.className = 'mod-car';
+                row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/9</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
+                row.onclick = () => { modSel = (modSel === id ? null : id); modRender(); };
+                body.appendChild(row);
+                if (modSel === id) {
+                    const box = document.createElement('div'); box.style.padding = '4px 6px';
+                    Object.keys(MOD_UI).forEach(p => {
+                        const lv = m[p] || 0, cost = modState.parts && modState.parts[p] ? modState.parts[p].cost : [];
+                        let pips = ''; for (let i = 0; i < 3; i++) pips += '<span class="pip' + (i < lv ? ' f' : '') + '"></span>';
+                        const nxt = lv < 3 ? cost[lv] : null;
+                        const line = document.createElement('div'); line.className = 'mod-part';
+                        line.innerHTML = '<div><div>' + MOD_UI[p].name + ' ' + pips + '</div><div style="font-size:11px;opacity:.7">' + (lv ? MOD_UI[p].fx[lv - 1] : 'Stok') + '</div></div>';
+                        const b = document.createElement('button'); b.className = 'mk-btn'; b.style.width = 'auto'; b.style.padding = '7px 12px';
+                        if (nxt === null) { b.textContent = 'MAX'; b.classList.add('dim'); }
+                        else { b.textContent = 'Yükselt (' + nxt + ' P)'; b.onclick = (e) => { e.stopPropagation(); modBuy(id, p); }; }
+                        line.appendChild(b); box.appendChild(line);
+                    });
+                    body.appendChild(box);
+                }
+            });
+        }
+        function modBuy(car, part) {
+            socket.emit('mod_buy', { car: car, part: part }, (r) => {
+                const msg = document.getElementById('modMsg');
+                if (r && r.success) {
+                    myPoints = r.points; setPointsUi(); modState.mods = r.mods || modState.mods;
+                    try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(modState.mods)); } catch (e) {}
+                    msg.textContent = 'Parça takıldı ✅'; modRender();
+                } else msg.textContent = (r && r.message) || 'Olmadı.';
+            });
+        }
+
+        function setPointsUi() {
+            document.getElementById('garagePoints').textContent = myPoints;
+            document.getElementById('myPointsBadge').textContent = myPoints;
+        }
+
+        function openGarageModal() {
+            setPointsUi();
+            renderOdds();
+            renderCollection();
+            document.getElementById('gOpenBtn').textContent = `🎁 Sandığı Aç (${BOX_PRICE} Puan)`;
+            if (!crateBusy) resetCrateStage();
+            document.getElementById('garageOverlay').classList.remove('hidden');
+        }
+        function closeGarageModal() {
+            document.getElementById('garageOverlay').classList.add('hidden');
+            document.getElementById('gLightbox').classList.add('hidden');
+        }
+
+        // Puan düşümü mevcut sunucu olayı (open_box) ile yapılır; hangi kartın çıkacağı bu dosyada belirlenir
+        function payForBox() {
+            return new Promise(resolve => {
+                const timer = setTimeout(() => resolve({ success: false, message: 'Sunucu cevap vermedi, tekrar dene.' }), 10000);
+                socket.emit('open_box', BOX_PRICE, (res) => { clearTimeout(timer); resolve(res || { success: false, message: 'Bir hata oldu.' }); });
+            });
+        }
+
+        async function openMysteryBox() {
+            if (crateBusy) return;
+            const msg = document.getElementById('gBoxMsg');
+            const btn = document.getElementById('gOpenBtn');
+            if (myPoints < BOX_PRICE) {
+                resetCrateStage();
+                msg.textContent = `Yetersiz puan kanka! Sandık ${BOX_PRICE} puan.`;
+                return;
+            }
+            crateBusy = true; crateSkip = false;
+            btn.disabled = true;
+            resetCrateStage();
+            document.getElementById('gSkipBtn').classList.remove('hidden');
+
+            const crate = document.getElementById('crate'), stage = document.getElementById('crateStage'), reveal = document.getElementById('reveal');
+            crate.classList.add('shaking');
+            const t0 = Date.now();
+            const res = await payForBox();
+            await crateStep(Math.max(0, (reduceMotion() ? 150 : 1200) - (Date.now() - t0)));
+            crate.classList.remove('shaking');
+
+            if (!res.success) {
+                msg.textContent = res.message || 'Sandık açılamadı.';
+                finishCrate();
+                return;
+            }
+
+            // Ödeme alındı: puanı güncelle, kartı seç ve koleksiyona yaz
+            myPoints = res.remainingPoints;
+            if (res.inventory) myInventory = res.inventory;
+            setPointsUi();
+
+            const card = pickCard();
+            const owned = loadCards();
+            owned[card.id] = (owned[card.id] || 0) + 1;
+            saveCards(owned);
+            const count = owned[card.id], isNew = count === 1;
+
+            stage.className = 'crate-stage r-' + card.rarity;
+            reveal.className = 'reveal r-' + card.rarity + (['mythic', 'limited', 'ultra_rare'].includes(card.rarity) ? ' legend' : '');
+            const front = document.getElementById('revealFront');
+            front.innerHTML = '';
+            front.appendChild(cardFace(card, 'reveal'));
+            const img = front.querySelector('img');
+            if (img) { try { await img.decode(); } catch (e) {} }
+            document.getElementById('revealBadge').textContent = isNew ? '✨ YENİ!' : `x${count} KOPYA`;
+
+            crate.classList.add('open');
+            stage.classList.add('opened');
+            await crateStep(650);
+            crateBurst(card.rarity);
+            reveal.classList.add('rise');
+            crate.classList.add('gone');
+            await crateStep(900);
+            reveal.classList.add('flip');
+            await crateStep(900);
+
+            const out = document.getElementById('gResult');
+            out.innerHTML = '';
+            const rn = mk('div', 'rn r-' + card.rarity, `${card.name} · ${RARITY[card.rarity].label}`);
+            const rs = mk('div', 'rs', isNew ? 'Koleksiyonuna eklendi!' : `Bu karttan ${count} adedin oldu!`);
+            out.append(rn, rs);
+            renderCollection();
+            finishCrate();
+        }
+
+        function finishCrate() {
+            crateBusy = false; crateSkip = false; crateWake = null;
+            document.getElementById('gOpenBtn').disabled = false;
+            document.getElementById('gSkipBtn').classList.add('hidden');
+        }
+
+        function updateMyAvatar() {
+            const url = document.getElementById('myAvatarUrl').value.trim();
+            localStorage.setItem('project_tr_avatar', url);
+            myAvatar = url; knownProfiles[myUsername] = url; socket.emit('update_avatar', url);
+            alert("Kişisel profil fotoğrafın güncellendi kanka!"); renderParticipants();
+        }
+        
+        function updateGroupIcon() { const url = document.getElementById('newIconUrl').value.trim(); if(url) { socket.emit('change_group_icon', url); document.getElementById('newIconUrl').value = ''; } }
+        
+        function claimAdmin() {
+            const pin = document.getElementById('adminPinInput').value.trim();
+            if (!pin) { alert("Şifreyi yazmadın kanka!"); return; }
+            socket.emit('claim_admin', pin);                       // şifreyi sunucu kontrol eder (Render'daki ADMIN_PIN)
+            document.getElementById('adminPinInput').value = '';
+            setTimeout(() => {
+                if (currentGroupSettings.admins.includes(myUsername)) { alert("Tebrikler kanka, artık Yöneticisin!"); openGroupInfo(); }
+                else alert("Hatalı yönetici şifresi kanka! (Render'daki ADMIN_PIN ile aynı olmalı)");
+            }, 900);
+        }
+
+        function makeAdmin(targetUser) { if(confirm(`${targetUser} adlı kişiyi Yönetici yapmak istiyor musun?`)) socket.emit('make_admin', targetUser); }
+
+        function renderParticipants() {
+            const listDiv = document.getElementById('participantsList');
+            listDiv.innerHTML = '';
+            const usersArray = Array.from(allKnownUsers);
+            document.getElementById('userCount').textContent = usersArray.length;
+            document.getElementById('headerUserCount').textContent = `${usersArray.length} Üye`;
+            
+            renderDmSidebar(usersArray);
+
+            usersArray.forEach(user => {
+                const isAdmin = currentGroupSettings.admins.includes(user);
+                const isMe = user === myUsername;
+                const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+                const item = document.createElement('div');
+                item.className = 'participant-item';
+                let html = `<div style="display: flex; align-items: center; gap: 10px;">${getAvatarHtml(user, 28)}<span style="font-size: 14px;">${user} ${isMe ? '(Sen)' : ''}</span>${isAdmin ? '<span class="admin-badge">Yönetici</span>' : ''}</div>`;
+                if (amIAdmin && !isAdmin) html += `<button class="make-admin-btn" onclick="makeAdmin('${user}')">Yönetici Yap</button>`;
+                item.innerHTML = html; listDiv.appendChild(item);
+            });
+        }
+
+        function renderDmSidebar(usersArray) {
+            const dmList = document.getElementById('dmSidebarList');
+            if(!dmList) return;
+            dmList.innerHTML = '';
+            usersArray.forEach(u => {
+                if(u !== myUsername) {
+                    const item = document.createElement('div');
+                    item.className = 'nav-item';
+                    
+                    const dmRoomId = 'dm_' + [myUsername, u].sort().join('_');
+                    if (currentRoom === dmRoomId) item.classList.add('active');
+
+                    item.onclick = () => switchRoom(dmRoomId, `💬 ${u}`);
+                    item.innerHTML = `<span>💬 ${u}</span><span class="user-status-dot"></span>`;
+                    dmList.appendChild(item);
+                }
+            });
+        }
+
+        function switchRoom(roomId, title) {
+            currentRoom = roomId;
+            document.getElementById('currentRoomTitle').textContent = title;
+            document.getElementById('chat').innerHTML = ''; 
+            socket.emit('switch_room', roomId); 
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            if(event && event.currentTarget) event.currentTarget.classList.add('active');
+            renderGroupsSidebar(); 
+        }
+
+        function openBattleModal() {
+            const select = document.getElementById('battleOpponentSelect');
+            select.innerHTML = '';
+            Array.from(allKnownUsers).filter(u => u !== myUsername).forEach(u => {
+                const opt = document.createElement('option');
+                opt.value = u; opt.textContent = u; select.appendChild(opt);
+            });
+            document.getElementById('battleOverlay').classList.remove('hidden');
+        }
+        function closeBattleModal() { document.getElementById('battleOverlay').classList.add('hidden'); }
+
+        function sendBattleChallenge() {
+            const opponent = document.getElementById('battleOpponentSelect').value;
+            const track = document.getElementById('battleTrackSelect').value;
+            const carClass = document.getElementById('battleCarClass').value;
+            
+            if(!opponent) { alert("Yarışacak rakip seçilmedi!"); return; }
+            
+            const battleText = `⚡ INITIAL D BATTLE CHALLENGE ⚡\n🏎️ Rakip: @${opponent}\n📍 Harita: ${track}\n🚗 Sınıf: ${carClass}`;
+            socket.emit('chat message', { user: myUsername, text: battleText, isBattle: true, roomId: currentRoom });
+            closeBattleModal();
+        }
+
+        function checkPin() {
+            if (document.getElementById('pinInput').value === SECRET_PIN) {
+                unlockAudio(); document.getElementById('lockScreen').classList.add('hidden');
+                document.getElementById('sidebar').classList.remove('hidden');
+                
+                const savedUser = localStorage.getItem('project_tr_username');
+                if (savedUser) {
+                    socket.emit('set-username', { username: savedUser, avatar: myAvatar }, (response) => {
+                        if (response.success) {
+                            myUsername = savedUser; 
+                            myPoints = response.points; 
+                            myInventory = response.inventory;
+                            try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
+                            document.getElementById('myPointsBadge').textContent = myPoints;
+                            document.getElementById('currentUserDisplay').textContent = myUsername;
+                            document.getElementById('chatContainer').classList.remove('hidden'); 
+                            document.getElementById('messageInput').focus();
+                            switchRoom('global', '🌐 Project TR');
+                        } else {
+                            document.getElementById('nicknameScreen').classList.remove('hidden');
+                            document.getElementById('nicknameInput').focus();
+                        }
+                    });
+                } else { document.getElementById('nicknameScreen').classList.remove('hidden'); document.getElementById('nicknameInput').focus(); }
+            } else document.getElementById('errorMsg').style.display = 'block';
+        }
+
+        function setNickname() {
+            unlockAudio();
+            const enteredName = document.getElementById('nicknameInput').value.trim();
+            if (!enteredName) { document.getElementById('nickErrorMsg').textContent = "İsim boş bırakılamaz!"; document.getElementById('nickErrorMsg').style.display = 'block'; return; }
+            socket.emit('set-username', { username: enteredName, avatar: myAvatar }, (response) => {
+                if (response.success) {
+                    myUsername = enteredName; 
+                    myPoints = response.points; 
+                    myInventory = response.inventory;
+                            try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
+                    localStorage.setItem('project_tr_username', myUsername); 
+                    localStorage.setItem('project_tr_nick_date', Date.now().toString());
+                    document.getElementById('myPointsBadge').textContent = myPoints;
+                    document.getElementById('currentUserDisplay').textContent = myUsername; 
+                    document.getElementById('nicknameScreen').classList.add('hidden');
+                    document.getElementById('chatContainer').classList.remove('hidden'); 
+                    document.getElementById('messageInput').focus();
+                    switchRoom('global', '🌐 Project TR');
+                } else { document.getElementById('nickErrorMsg').textContent = response.message; document.getElementById('nickErrorMsg').style.display = 'block'; }
+            });
+        }
+
+        function requestChangeNick() {
+            const lastSetDate = parseInt(localStorage.getItem('project_tr_nick_date') || '0');
+            if (Date.now() - lastSetDate < 1209600000) alert(`Kanka kullanıcı adını değiştirmek için 2 haftalık süren daha dolmadı!`);
+            else { if (confirm("Kullanıcı adını değiştirmek istiyor musun?")) { localStorage.removeItem('project_tr_username'); location.reload(); } }
+        }
+
+        function toggleNotifications() {
+            const btn = document.getElementById('notifBtn');
+            if (!notificationsEnabled) {
+                Notification.requestPermission().then(p => {
+                    if (p === "granted") { notificationsEnabled = true; btn.textContent = "🔕"; btn.classList.add('active'); }
+                });
+            } else { notificationsEnabled = false; btn.textContent = "🔔"; btn.classList.remove('active'); }
+        }
+
+        document.getElementById('cancelReply').addEventListener('click', () => {
+            currentReplyData = null;
+            document.getElementById('replyPreview').classList.add('hidden');
+        });
+
+        document.getElementById('pinInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') checkPin(); });
+        document.getElementById('nicknameInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') setNickname(); });
+
+        const form = document.getElementById('form');
+        const messageInput = document.getElementById('messageInput');
+        const chat = document.getElementById('chat');
+        const mentionDropdown = document.getElementById('mentionDropdown');
+
+        socket.on('room_history', (messages) => {
+            chat.innerHTML = '';
+            pinnedMessages.clear();
+            messages.forEach(msg => {
+                if (String(msg.user).indexOf('🤖') !== 0) allKnownUsers.add(msg.user);
+                if(msg.avatar) knownProfiles[msg.user] = msg.avatar;
+                displayMessage(msg);
+                if(msg.pinned) pinnedMessages.set(msg._id, msg);
+            });
+            document.getElementById('headerUserCount').textContent = `${allKnownUsers.size} Üye`;
+            renderDmSidebar(Array.from(allKnownUsers));
+            updatePinnedBar();
+        });
+
+        socket.on('admin_msg', (m) => { alert(m); });
+        socket.on('active_users', (usersData) => {
+            allKnownUsers.clear(); 
+            usersData.forEach(u => { 
+                allKnownUsers.add(u.username); 
+                if(u.avatar) knownProfiles[u.username] = u.avatar; 
+                if(u.username === myUsername) { 
+                    myPoints = u.points; 
+                    myInventory = u.inventory; 
+                    document.getElementById('myPointsBadge').textContent = myPoints; 
+                }
+            });
+            document.getElementById('headerUserCount').textContent = `${allKnownUsers.size} Üye`;
+            renderDmSidebar(Array.from(allKnownUsers));
+            if (!document.getElementById('groupInfoOverlay').classList.contains('hidden')) renderParticipants();
+        });
+
+        messageInput.addEventListener('input', function() {
+            const val = this.value; const match = val.substring(0, this.selectionStart).match(/(?:^|\s)@(\w*)$/);
+            if (match) {
+                const query = match[1].toLowerCase();
+                const filteredUsers = Array.from(allKnownUsers).filter(u => u.toLowerCase().includes(query) && u !== myUsername);
+                if (filteredUsers.length > 0) {
+                    mentionDropdown.innerHTML = '';
+                    filteredUsers.forEach(user => {
+                        const item = document.createElement('div'); item.className = 'mention-item';
+                        item.innerHTML = `<div style="display:flex; align-items:center; gap:10px;">${getAvatarHtml(user, 26)} <div>${user}</div></div>`;
+                        item.onclick = function() {
+                            messageInput.value = `${val.substring(0, val.lastIndexOf('@'))}@${user} ${val.substring(messageInput.selectionStart)}`;
+                            mentionDropdown.style.display = 'none'; messageInput.focus();
+                        }; mentionDropdown.appendChild(item);
+                    }); mentionDropdown.style.display = 'flex';
+                } else mentionDropdown.style.display = 'none';
+            } else mentionDropdown.style.display = 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!mentionDropdown.contains(e.target) && e.target !== messageInput) mentionDropdown.style.display = 'none';
+            if (e.target === document.getElementById('groupInfoOverlay')) closeGroupInfo();
+            if (e.target === document.getElementById('pinnedMessagesOverlay')) closePinnedModal();
+            if (e.target === document.getElementById('battleOverlay')) closeBattleModal();
+            if (e.target === document.getElementById('garageOverlay')) closeGarageModal();
+            
+            if (!e.target.classList.contains('msg-options-btn')) {
+                document.querySelectorAll('.msg-options-menu').forEach(menu => { menu.classList.remove('show-menu'); });
+            }
+        });
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); 
+            mentionDropdown.style.display = 'none';
+            const text = messageInput.value.trim();
+            if (text && myUsername) {
+                socket.emit('chat message', { 
+                    user: myUsername, 
+                    text: text,
+                    replyTo: currentReplyData,
+                    roomId: currentRoom
+                });
+                messageInput.value = '';
+                currentReplyData = null;
+                document.getElementById('replyPreview').classList.add('hidden');
+            }
+        });
+
+        const micBtn = document.getElementById('micBtn');
+
+        async function startRecording(e) {
+            e.preventDefault();
+            if (isRecording) return;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                let options = { mimeType: 'audio/webm' };
+                if (!MediaRecorder.isTypeSupported('audio/webm')) {
+                    if (MediaRecorder.isTypeSupported('audio/mp4')) options = { mimeType: 'audio/mp4' };
+                    else options = {};
+                }
+                mediaRecorder = new MediaRecorder(stream, options);
+                audioChunks = [];
+                mediaRecorder.ondataavailable = event => { if (event.data.size > 0) audioChunks.push(event.data); };
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                    if (audioBlob.size > 500) {
+                        const reader = new FileReader();
+                        reader.readAsDataURL(audioBlob);
+                        reader.onloadend = () => {
+                            const base64Audio = reader.result;
+                            socket.emit('chat message', { 
+                                user: myUsername, 
+                                text: "🎙️ Sesli Mesaj",
+                                replyTo: currentReplyData,
+                                audioBase64: base64Audio,
+                                roomId: currentRoom
+                            });
+                            currentReplyData = null;
+                            document.getElementById('replyPreview').classList.add('hidden');
+                        };
+                    }
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                mediaRecorder.start();
+                isRecording = true;
+                micBtn.classList.add('recording-pulse');
+                messageInput.placeholder = "🔴 Ses kaydediliyor... Bırakınca gönderir.";
+                messageInput.disabled = true;
+            } catch (err) {
+                alert("Mikrofona erişilemedi! Lütfen tarayıcı izinlerini kontrol et.");
+            }
+        }
+
+        function stopRecording(e) {
+            e.preventDefault();
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording-pulse');
+                messageInput.placeholder = "Mesajını yaz veya @etiketle...";
+                messageInput.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        micBtn.addEventListener('mousedown', startRecording);
+        micBtn.addEventListener('mouseup', stopRecording);
+        micBtn.addEventListener('mouseleave', stopRecording);
+        micBtn.addEventListener('touchstart', startRecording, {passive: false});
+        micBtn.addEventListener('touchend', stopRecording, {passive: false});
+
+        const sttBtn = document.getElementById('sttBtn');
+        let recognition = null;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'tr-TR';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            sttBtn.onclick = () => { try { recognition.start(); sttBtn.classList.add('stt-active'); messageInput.placeholder = "🗣️ Dinleniyor, konuşmaya başla..."; } catch(err) { recognition.stop(); } };
+            recognition.onresult = (event) => { const speechResult = event.results[0][0].transcript; messageInput.value = messageInput.value ? messageInput.value + " " + speechResult : speechResult; messageInput.focus(); };
+            recognition.onspeechend = () => { recognition.stop(); };
+            recognition.onerror = () => { sttBtn.classList.remove('stt-active'); messageInput.placeholder = "Mesajını yaz veya @etiketle..."; };
+            recognition.onend = () => { sttBtn.classList.remove('stt-active'); messageInput.placeholder = "Mesajını yaz veya @etiketle..."; };
+        } else {
+            sttBtn.onclick = () => { alert("Tarayıcın konuşmayı metne çevirme özelliğini desteklemiyor kanka."); };
+        }
+
+        socket.on('chat message', function(msg) {
+            if (String(msg.user).indexOf('🤖') !== 0) allKnownUsers.add(msg.user); 
+            if(msg.avatar) knownProfiles[msg.user] = msg.avatar;
+            
+            if (msg.roomId === currentRoom) {
+                displayMessage(msg);
+                document.getElementById('headerUserCount').textContent = `${allKnownUsers.size} Üye`;
+            }
+            
+            if (msg.user !== myUsername) {
+                const isMentioned = myUsername && msg.text.includes(`@${myUsername}`);
+                const isReplied = msg.replyTo && msg.replyTo.user === myUsername;
+
+                if (isMentioned || isReplied || msg.roomId.startsWith('dm_')) {
+                    mentionSound.currentTime = 0; mentionSound.play().catch(()=>{});
+                    try { if (Notification.permission === "granted") new Notification(`Sana özel bir mesaj var!`, { body: `${msg.user}: ${msg.text}` }); } catch(e) {}
+                } else if (notificationsEnabled && msg.roomId === currentRoom) { 
+                    standardSound.currentTime = 0; standardSound.play().catch(()=>{});
+                    try { if (Notification.permission === "granted") new Notification(`Yeni mesaj: ${msg.user}`, { body: msg.text }); } catch(e) {}
+                }
+            }
+        });
+
+        socket.on('pinned_updated', (updatedMsg) => {
+            if (updatedMsg.roomId === currentRoom) {
+                const msgEl = document.getElementById('msg-' + updatedMsg._id);
+                if (updatedMsg.pinned) {
+                    pinnedMessages.set(updatedMsg._id, updatedMsg);
+                    if(msgEl) msgEl.classList.add('is-pinned');
+                } else {
+                    pinnedMessages.delete(updatedMsg._id);
+                    if(msgEl) msgEl.classList.remove('is-pinned');
+                }
+                updatePinnedBar();
+                if(!document.getElementById('pinnedMessagesOverlay').classList.contains('hidden')) { openPinnedModal(); }
+            }
+        });
+
+        socket.on('message_deleted', (msgId) => {
+            const msgEl = document.getElementById('msg-' + msgId);
+            if (msgEl) {
+                const row = msgEl.closest('.message-row');
+                if (row) row.remove();
+            }
+            if (pinnedMessages.has(msgId)) {
+                pinnedMessages.delete(msgId);
+                updatePinnedBar();
+            }
+        });
+
+        function deleteMessage(msgId) {
+            if (confirm("Bu mesajı kalıcı olarak silmek istediğine emin misin?")) {
+                socket.emit('delete_message', msgId);
+            }
+        }
+
+        function togglePin(msgId) { socket.emit('toggle_pin', msgId); }
+
+        function updatePinnedBar() {
+            const bar = document.getElementById('pinnedBar');
+            const content = document.getElementById('pinnedContent');
+            if (pinnedMessages.size > 0) {
+                bar.classList.remove('hidden');
+                if (pinnedMessages.size === 1) {
+                    const lastPinned = Array.from(pinnedMessages.values())[0];
+                    content.innerHTML = `<div style="font-weight: bold; color: #ffeb3b; font-size: 11px; margin-bottom: 2px;">📌 Sabitlenmiş Mesaj</div><div style="font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(lastPinned.user)}: ${escapeHtml(lastPinned.text)}</div>`;
+                } else {
+                    content.innerHTML = `<div style="font-weight: bold; color: #ffeb3b; font-size: 11px; margin-bottom: 2px;">📌 ${pinnedMessages.size} Sabitlenmiş Mesaj</div><div style="font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mesajları görmek ve yönetmek için tıkla</div>`;
+                }
+            } else { bar.classList.add('hidden'); }
+        }
+
+        function openPinnedModal() {
+            const list = document.getElementById('pinnedMessagesList');
+            list.innerHTML = '';
+            const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+
+            if (pinnedMessages.size === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#aaa; font-size:13px;">Sabitlenmiş mesaj yok.</p>';
+            } else {
+                const pins = Array.from(pinnedMessages.values()).reverse(); 
+                pins.forEach(msg => {
+                    const item = document.createElement('div');
+                    item.style.cssText = 'background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; border-left: 4px solid #ffeb3b;';
+                    const timeStr = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    
+                    let html = `<div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><strong style="color: #00f2fe; font-size: 12px;">${escapeHtml(msg.user)}</strong><span style="font-size: 10px; color: #aaa;">${timeStr}</span></div>`;
+                    
+                    if (msg.audioBase64) {
+                        html += `<audio controls style="max-width:100%; height:30px; margin-bottom:10px;" src="${msg.audioBase64}"></audio>`;
+                    } else {
+                        html += `<div style="font-size: 13px; color: #fff; margin-bottom: 10px; word-break: break-word;">${escapeHtml(msg.text)}</div>`;
+                    }
+                    
+                    html += `<div style="display: flex; justify-content: flex-end; gap: 8px;"><button class="aero-btn" style="padding: 4px 10px; font-size: 11px; width: auto;" onclick="closePinnedModal(); scrollToMessage('${msg._id}')">Mesaja Git</button>`;
+                    if (amIAdmin) { html += `<button style="background: rgba(255, 71, 87, 0.8); color: white; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: bold;" onclick="togglePin('${msg._id}')">Sabiti Kaldır</button>`; }
+                    html += `</div>`;
+                    
+                    item.innerHTML = html;
+                    list.appendChild(item);
+                });
+            }
+            document.getElementById('pinnedMessagesOverlay').classList.remove('hidden');
+        }
+
+        function closePinnedModal() { document.getElementById('pinnedMessagesOverlay').classList.add('hidden'); }
+
+        function scrollToMessage(id) {
+            const el = document.getElementById('msg-' + id);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.style.background = 'rgba(255, 235, 59, 0.4)';
+                setTimeout(() => { el.style.background = ''; }, 1500);
+            }
+        }
+
+        function toggleMsgOptions(btn, event) {
+            event.stopPropagation();
+            document.querySelectorAll('.msg-options-menu').forEach(menu => { if (menu !== btn.nextElementSibling) menu.classList.remove('show-menu'); });
+            const menu = btn.nextElementSibling;
+            menu.classList.toggle('show-menu');
+        }
+
+        function displayMessage(msg) {
+            const row = document.createElement('div');
+            const isOutgoing = msg.user === myUsername;
+            row.className = `message-row ${isOutgoing ? 'outgoing' : 'incoming'}`;
+
+            const item = document.createElement('div');
+            item.className = 'message';
+            if(msg._id) item.id = 'msg-' + msg._id; 
+            if(msg.pinned) item.classList.add('is-pinned');
+            
+            let formattedText = escapeHtml(msg.text);
+            if (myUsername && msg.text.includes(`@${myUsername}`)) {
+                item.classList.add('mentioned');
+                formattedText = formattedText.replace(new RegExp(`@${myUsername}`, 'g'), `<span class="mention-tag">@${myUsername}</span>`);
+            }
+
+            let battleCardHtml = '';
+            if(msg.isBattle) {
+                battleCardHtml = `<div class="battle-card"><strong style="color:#ffeb3b;">⚡ BATTLE CHALLENGE</strong><br><span style="font-size:12px;">${formattedText}</span></div>`;
+            }
+
+            let audioHtml = '';
+            if (msg.audioBase64) {
+                audioHtml = `<br><audio controls src="${msg.audioBase64}"></audio>`;
+            }
+
+            let replyHtml = '';
+            if (msg.replyTo && msg.replyTo.text) {
+                replyHtml = `
+                    <div class="quoted-box">
+                        <div class="q-user">${escapeHtml(msg.replyTo.user)}</div>
+                        <div style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${escapeHtml(msg.replyTo.text)}</div>
+                    </div>
+                `;
+            }
+
+            const timeStr = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const amIAdmin = currentGroupSettings.admins.includes(myUsername);
+            
+            const replyAction = `<button type="button" onclick="prepareReply('${escapeHtml(msg.user).replace(/'/g, "\\'")}', ${msg._id ? `'${msg._id}'` : 'null'}, '${msg.audioBase64 ? '🎙️ Sesli Mesaj' : escapeHtml(msg.text).replace(/'/g, "\\'")}')">💬 Yanıtla</button>`;
+            const pinAction = amIAdmin && msg._id ? `<button type="button" onclick="togglePin('${msg._id}')">${msg.pinned ? '📍 Sabiti Kaldır' : '📌 Sabitle'}</button>` : '';
+            const deleteAction = amIAdmin && msg._id ? `<button type="button" onclick="deleteMessage('${msg._id}')" style="color: #ff4757; font-weight: bold;">🗑️ Mesajı Sil</button>` : '';
+            
+            const optionsMenuHtml = `
+                <div class="msg-options-container">
+                    <button class="msg-options-btn" onclick="toggleMsgOptions(this, event)">⋮</button>
+                    <div class="msg-options-menu">
+                        ${replyAction}
+                        ${pinAction}
+                        ${deleteAction}
+                    </div>
+                </div>
+            `;
+
+            const userAvatar = msg.avatar || knownProfiles[msg.user];
+            let avatarHtml = '';
+            if (userAvatar) {
+                avatarHtml = `<img src="${escapeHtml(userAvatar)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">`;
+            } else {
+                avatarHtml = `<div style="width: 32px; height: 32px; border-radius: 50%; background: #00b4d8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: bold; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0;">${msg.user.charAt(0).toUpperCase()}</div>`;
+            }
+
+            item.innerHTML = `
+                <div style="display: flex; align-items: flex-start; gap: 8px;">
+                    ${!isOutgoing ? avatarHtml : ''}
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 15px;">
+                            <span class="username" style="margin: 0; font-weight: bold; font-size: 12px; color: #d1f8ff;">${escapeHtml(msg.user)}</span>
+                            <span class="time" style="margin: 0; font-size: 10px; opacity: 0.8; display: flex; align-items: center;">${timeStr} ${optionsMenuHtml}</span>
+                        </div>
+                        ${replyHtml}
+                        ${msg.isBattle ? battleCardHtml : `<div style="line-height: 1.4; font-size: 14px;">${formattedText} ${audioHtml}</div>`}
+                    </div>
+                    ${isOutgoing ? avatarHtml : ''}
+                </div>
+            `;
+            
+            row.appendChild(item);
+            chat.appendChild(row);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function prepareReply(user, msgId, text) {
+            currentReplyData = { user: user, text: text };
+            document.getElementById('replyingToUser').textContent = user;
+            document.getElementById('replyingToText').textContent = text;
+            document.getElementById('replyPreview').classList.remove('hidden');
+            document.getElementById('messageInput').focus();
+            document.querySelectorAll('.msg-options-menu').forEach(menu => menu.classList.remove('show-menu'));
+        }
+
+        function escapeHtml(text) { 
+            if (!text) return '';
+            return text.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); 
+        }
+    </script>
+        <div id="gizliKapi" style="position:fixed;top:0;left:0;width:34px;height:34px;z-index:99999;opacity:0;"></div>
+    <script>
+    (function () {
+        try {
+            var b = JSON.parse(localStorage.getItem('project_tr_bg') || 'null'), bg = '';
+            if (b && /^\/arkaplan\/[A-Za-z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/.test(b.file || '')) bg = 'url("' + b.file + '") center/cover fixed no-repeat';
+            else if (b && /^(linear|radial)-gradient\([^;{}"']*\)$/.test(b.css || '') && !/url\(/i.test(b.css)) bg = b.css + ' fixed';
+            if (b && /^#[0-9a-fA-F]{3,8}$/.test(b.css || '')) bg = b.css;
+            if (bg) { var st = document.createElement('style'); st.id = 'bgStyle'; st.textContent = 'body{background:' + bg + ' !important;}'; document.head.appendChild(st); }
+        } catch (e) {}
+        var n = 0, t0 = 0, k = document.getElementById('gizliKapi');
+        if (k) k.addEventListener('click', function () {
+            var now = Date.now(); if (now - t0 > 3000) n = 0; t0 = now; n++;
+            if (n >= 5) { n = 0; location.href = '/gizli.html'; }
+        });
+    })();
+    </script>
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<!-- 📱 TELEFON UYUMU (sadece ekran <=767px iken çalışır, PC değişmez) -->
+<style>
+#menuBtn, #menuBackdrop, #mobVol { display: none; }
+@media (max-width: 767px) {
+  .app-container { padding: 6px !important; padding-bottom: max(6px, env(safe-area-inset-bottom)) !important; gap: 0 !important; }
+
+  /* Sol menü: üstte yer kaplamak yerine ☰ ile açılan çekmece */
+  #sidebar { position: fixed !important; top: 0; left: 0; bottom: 0; width: 82%; max-width: 310px; height: 100% !important;
+             flex-direction: column !important; flex-wrap: nowrap !important; overflow-y: auto !important; overflow-x: hidden !important;
+             transform: translateX(-110%); transition: transform .25s ease; z-index: 3000 !important; border-radius: 0 16px 16px 0;
+             background: rgba(12, 22, 42, .96) !important; padding-top: max(15px, env(safe-area-inset-top)); }
+  body.menu-open #sidebar { transform: none; }
+  #sidebar .nav-item { padding: 13px 12px; font-size: 14px; flex-shrink: 0; }
+  #mobVol { display: block; padding: 8px 6px 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.12); flex-shrink: 0; }
+  #mobVol input { height: 28px; }
+  #menuBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 2999; }
+  body.menu-open #menuBackdrop { display: block; }
+  #menuBtn { display: inline-block; }
+
+  /* Üst bar */
+  .chat-header { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+  .chat-header > div:first-child { min-width: 0; flex: 1; gap: 8px !important; }
+  .chat-header > div:first-child > div { min-width: 0; }
+  #headerGroupIcon { width: 30px !important; height: 30px !important; flex-shrink: 0; }
+  #currentRoomTitle { font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #headerUserCount { display: none; }
+  .header-buttons { flex-shrink: 0; gap: 4px; }
+  .header-buttons > div { display: none !important; }   /* radyo sesi kaydırıcısı */
+  .action-btn { white-space: nowrap; padding: 8px 9px; font-size: 13px; }
+
+  /* Mesajlar */
+  #chat { padding: 8px; gap: 8px; margin-bottom: 6px; }
+  .message { max-width: 90%; padding: 8px 11px; }
+
+  /* Mesaj yazma satırı */
+  .input-row { gap: 5px; }
+  #messageInput { min-width: 0; font-size: 16px; padding: 0 10px; }
+  .input-row .aero-btn { flex-shrink: 0; min-height: 44px; }
+  #sttBtn { padding: 0 8px !important; font-size: 12px !important; }
+  #micBtn { padding: 0 11px !important; }
+  .input-row button[type=submit] { padding: 0 12px; font-size: 14px; }
+
+  /* Pencereler (garaj, grup, vb.) */
+  .group-info-modal { width: 94% !important; max-height: 92dvh; padding: 14px; }
+  .col-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .center-screen { width: 92%; }
+}
+</style>
+<script>
+(function () {
+  var hb = document.querySelector('.header-buttons');
+  if (!hb) return;
+  var b = document.createElement('button');
+  b.id = 'menuBtn'; b.className = 'action-btn'; b.type = 'button'; b.textContent = '☰';
+  b.onclick = function () { document.body.classList.toggle('menu-open'); };
+  hb.insertBefore(b, hb.firstChild);
+  var bd = document.createElement('div'); bd.id = 'menuBackdrop';
+  var sb = document.getElementById('sidebar');
+  if (sb && sb.parentNode) sb.parentNode.insertBefore(bd, sb); else document.body.appendChild(bd);
+  bd.onclick = function () { document.body.classList.remove('menu-open'); };
+  if (sb) sb.addEventListener('click', function (e) {
+    if (e.target.closest('.nav-item') && !e.target.closest('button')) setTimeout(function () { document.body.classList.remove('menu-open'); }, 50);
+  });
+
+  /* 📻 Telefonda müzik sesi: menüdeki kaydırıcı (iPhone'da audio.volume çalışmaz, o yüzden WebAudio ile kısılır) */
+  try {
+    var vs = document.getElementById('volumeSlider');
+    if (sb && vs && typeof bgAudio !== 'undefined') {
+      var box = document.createElement('div');
+      box.id = 'mobVol';
+      box.innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:4px">📻 Müzik sesi</div><input type="range" min="0" max="1" step="0.05" style="width:100%">';
+      var title = sb.querySelector('.sidebar-title');
+      if (title && title.nextSibling) sb.insertBefore(box, title.nextSibling); else sb.appendChild(box);
+      var r = box.querySelector('input'); r.value = vs.value;
+      var ctxA = null, gainNode = null;
+      var wire = function () {
+        if (gainNode) { if (ctxA.state === 'suspended') ctxA.resume(); return; }
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext; ctxA = new AC();
+          var src = ctxA.createMediaElementSource(bgAudio); gainNode = ctxA.createGain();
+          gainNode.gain.value = parseFloat(r.value); src.connect(gainNode); gainNode.connect(ctxA.destination); bgAudio.volume = 1;
+          if (ctxA.state === 'suspended') ctxA.resume();
+        } catch (e) { gainNode = null; }
+      };
+      var apply = function () { vs.value = r.value; if (gainNode) gainNode.gain.value = parseFloat(r.value); else bgAudio.volume = parseFloat(r.value); };
+      r.addEventListener('pointerdown', wire); r.addEventListener('touchstart', wire, { passive: true });
+      r.addEventListener('input', function () { wire(); apply(); });
+    }
+  } catch (e) {}
+})();
+</script>
+<script>
+// ===================== 📞 SESLİ ODA (WebRTC) + 🎵 MÜZİK + 🤖 BOT yardımcıları =====================
+(function () {
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const voice = { room: null, stream: null, peers: {}, names: {}, muted: false, ice: [], rosters: {}, remoteMuted: {}, speaking: {}, ctx: null, meters: {} };
+
+    function roomLabel(r) {
+        if (r === 'global') return 'Genel';
+        if (r && r.indexOf('dm_') === 0) return 'Özel';
+        return 'Grup';
+    }
+    function render() {
+        const btn = document.getElementById('voiceBtn'), bar = document.getElementById('voiceBar');
+        if (!btn || !bar) return;
+        const here = (voice.rosters[currentRoom] || []).length;
+        btn.classList.toggle('live', !!voice.room && voice.room === currentRoom);
+        btn.innerHTML = voice.room ? '📞 ' + (voice.rosters[voice.room] || []).length : (here ? '📞 ' + here : '📞');
+        if (!voice.room) {
+            if (here) { bar.classList.remove('hidden'); bar.innerHTML = '<span>🔊 Bu odada sesli sohbet var: ' + esc((voice.rosters[currentRoom] || []).join(', ')) + '</span><button class="vbtn" onclick="window.__voiceToggle()">Katıl</button>'; }
+            else { bar.classList.add('hidden'); bar.innerHTML = ''; }
+            return;
+        }
+        bar.classList.remove('hidden');
+        const me = '<span class="vchip' + (voice.speaking.me ? ' speaking' : '') + '">' + (voice.muted ? '🔇' : '🎙️') + ' ' + esc(myUsername) + '</span>';
+        const others = Object.keys(voice.peers).map(id => '<span class="vchip' + (voice.speaking[id] ? ' speaking' : '') + '">' + (voice.remoteMuted[id] ? '🔇' : '🔊') + ' ' + esc(voice.names[id] || '?') + '</span>').join('');
+        bar.innerHTML = '<strong>📞 Sesli oda (' + roomLabel(voice.room) + ')</strong>' + me + others +
+            '<button class="vbtn" onclick="window.__voiceMute()">' + (voice.muted ? 'Sesi aç' : 'Sustur') + '</button><button class="vbtn red" onclick="window.__voiceToggle(true)">Ayrıl</button>';
+    }
+    function meter(key, stream) {
+        try {
+            if (!voice.ctx) voice.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const src = voice.ctx.createMediaStreamSource(stream), an = voice.ctx.createAnalyser();
+            an.fftSize = 256; src.connect(an);
+            voice.meters[key] = { an: an, buf: new Uint8Array(an.frequencyBinCount) };
+        } catch (e) {}
+    }
+    setInterval(() => {
+        if (!voice.room) return;
+        let changed = false;
+        for (const k of Object.keys(voice.meters)) {
+            const m = voice.meters[k]; m.an.getByteFrequencyData(m.buf);
+            let sum = 0; for (let i = 0; i < m.buf.length; i++) sum += m.buf[i];
+            const sp = (sum / m.buf.length) > 18 && !(k === 'me' && voice.muted);
+            if (!!voice.speaking[k] !== sp) { voice.speaking[k] = sp; changed = true; }
+        }
+        if (changed) render();
+    }, 200);
+
+    function makePeer(id, initiator) {
+        const pc = new RTCPeerConnection({ iceServers: voice.ice });
+        const p = { pc: pc, cand: [], audio: null };
+        voice.peers[id] = p;
+        pc.onicecandidate = (e) => { if (e.candidate) socket.emit('voice_signal', { to: id, data: { cand: e.candidate } }); };
+        pc.ontrack = (e) => {
+            if (p.audio) return;
+            const a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); a.srcObject = e.streams[0];
+            document.getElementById('voiceAudio').appendChild(a); p.audio = a;
+            a.play().catch(() => {});
+            meter(id, e.streams[0]);
+        };
+        pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { closePeer(id); render(); } };
+        if (initiator) {
+            pc.onnegotiationneeded = async () => {
+                try { const o = await pc.createOffer(); await pc.setLocalDescription(o); socket.emit('voice_signal', { to: id, data: { sdp: pc.localDescription } }); } catch (e) { console.error(e); }
+            };
+        }
+        voice.stream.getTracks().forEach(t => pc.addTrack(t, voice.stream));
+        return p;
+    }
+    function closePeer(id) {
+        const p = voice.peers[id]; if (!p) return;
+        try { p.pc.close(); } catch (e) {}
+        if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
+        delete voice.peers[id]; delete voice.meters[id]; delete voice.speaking[id]; delete voice.remoteMuted[id];
+    }
+    function leave(silent) {
+        Object.keys(voice.peers).forEach(closePeer);
+        if (voice.stream) voice.stream.getTracks().forEach(t => t.stop());
+        voice.stream = null; delete voice.meters.me; voice.speaking = {}; voice.muted = false;
+        if (voice.room && !silent) socket.emit('voice_leave');
+        voice.room = null; render();
+    }
+    async function join(room) {
+        if (!myUsername) { alert('Önce sisteme giriş yapmalısın.'); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { alert('Tarayıcın sesli odayı desteklemiyor.'); return; }
+        try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+        catch (e) { alert('Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofona izin ver.'); return; }
+        socket.emit('voice_join', room, (r) => {
+            if (!r || !r.success) { voice.stream.getTracks().forEach(t => t.stop()); voice.stream = null; alert((r && r.message) || 'Sesli odaya girilemedi.'); return; }
+            voice.room = room; voice.ice = r.ice || [];
+            meter('me', voice.stream);
+            r.peers.forEach(p => { voice.names[p.id] = p.name; makePeer(p.id, true); });
+            render();
+        });
+    }
+    window.__voiceToggle = function (forceLeave) {
+        if (voice.room && (forceLeave || voice.room === currentRoom)) return leave();
+        if (voice.room) leave();
+        join(currentRoom);
+    };
+    window.__voiceMute = function () {
+        if (!voice.stream) return;
+        voice.muted = !voice.muted;
+        voice.stream.getAudioTracks().forEach(t => t.enabled = !voice.muted);
+        socket.emit('voice_state', { muted: voice.muted }); render();
+    };
+    socket.on('voice_rosters', (all) => { voice.rosters = all || {}; render(); });
+    socket.on('voice_roster', (d) => { if (!d) return; if (d.users && d.users.length) voice.rosters[d.roomId] = d.users; else delete voice.rosters[d.roomId]; render(); });
+    socket.on('voice_peer_joined', (p) => { voice.names[p.id] = p.name; });   // teklifi yeni gelen yollar
+    socket.on('voice_peer_left', (p) => { closePeer(p.id); render(); });
+    socket.on('voice_state', (d) => { voice.remoteMuted[d.id] = d.muted; render(); });
+    socket.on('voice_signal', async (m) => {
+        if (!voice.room || !m || !m.data) return;
+        try {
+            voice.names[m.from] = m.name || voice.names[m.from];
+            let p = voice.peers[m.from];
+            if (m.data.sdp) {
+                if (m.data.sdp.type === 'offer') {
+                    if (!p) p = makePeer(m.from, false);
+                    await p.pc.setRemoteDescription(m.data.sdp);
+                    for (const c of p.cand.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+                    const ans = await p.pc.createAnswer(); await p.pc.setLocalDescription(ans);
+                    socket.emit('voice_signal', { to: m.from, data: { sdp: p.pc.localDescription } });
+                } else if (p) {
+                    await p.pc.setRemoteDescription(m.data.sdp);
+                    for (const c of p.cand.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+                }
+                render();
+            } else if (m.data.cand && p) {
+                if (p.pc.remoteDescription) await p.pc.addIceCandidate(m.data.cand).catch(() => {}); else p.cand.push(m.data.cand);
+            }
+        } catch (e) { console.error('voice_signal', e); }
+    });
+    socket.on('disconnect', () => { leave(true); });
+    const origSwitch = window.switchRoom;
+    if (typeof origSwitch === 'function') { window.switchRoom = function () { const r = origSwitch.apply(this, arguments); render(); return r; }; }
+    render();
+
+    // ---------- 🎵 MÜZİK ----------
+    let music = { id: null, by: '', offset: 0, stopped: false, at: 0 };
+    function renderMusic() {
+        const bar = document.getElementById('musicBar');
+        if (!bar) return;
+        if (!music.id) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+        bar.classList.remove('hidden');
+        if (music.stopped) { bar.innerHTML = '<span>🎵 ' + esc(music.by) + ' bir şarkı açtı</span><button class="vbtn" onclick="window.__musicPlay()">▶ Dinle</button>'; return; }
+        const off = music.offset + Math.floor((Date.now() - music.at) / 1000);
+        bar.innerHTML = '<span id="musicFrameWrap"><iframe allow="autoplay; encrypted-media" allowfullscreen src="https://www.youtube.com/embed/' + music.id + '?autoplay=1&playsinline=1&rel=0&start=' + off + '"></iframe></span>' +
+            '<span>🎵 ' + esc(music.by) + ' açtı</span><button class="vbtn" onclick="window.__musicPlay()">↻ Yeniden katıl</button><button class="vbtn red" onclick="window.__musicStop()">⏹ Sadece benim için kapat</button>';
+    }
+    window.__musicPlay = function () { music.stopped = false; renderMusic(); };
+    window.__musicStop = function () { music.stopped = true; renderMusic(); };
+    socket.on('music_state', (st) => {
+        if (!st || !st.id) { music = { id: null, by: '', offset: 0, stopped: false, at: 0 }; renderMusic(); return; }
+        if (music.id === st.id && music.by === st.by && Math.abs((music.offset + (Date.now() - music.at) / 1000) - st.offset) < 4) return;
+        music = { id: st.id, by: st.by || '', offset: st.offset || 0, stopped: false, at: Date.now() };
+        renderMusic();
+    });
+})();
+</script>
+</body>
+</html>
