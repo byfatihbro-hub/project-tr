@@ -81,10 +81,16 @@ const MIN_TIME_SLACK = 0.9;   // modifiyeli araçlar biraz hızlı bitirebilir; 
 // 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
 const KUS_FIRST = [20, 25, 30, 35, 60, 40, 45, 50, 80];                  // ilk kez yenince
 const KUS_REPEAT = [2, 2, 3, 3, 5, 4, 4, 5, 8];                      // tekrar yenince
-const KUS_MIN_TIME = [30, 32, 34, 36, 40, 44, 48, 51, 54];               // saniye: bundan kısa süren yarış geçersiz (hile önlemi)
+const KUS_MIN_TIME = [30, 32, 34, 36, 48, 44, 48, 51, 54];               // saniye: bundan kısa süren yarış geçersiz (hile önlemi)
 const KUS_REPEAT_HOURLY = 60;                            // tekrar galibiyetlerden saatte en fazla bu kadar puan (Infinity yaparsan sınırsız)
 const kusHour = {};
-const DAILY_POINT_LIMIT = 60;                            // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
+// 🌐 ONLINE DÜELLO (Kış Touge): kazanana +100, kaybedene +20 (günlük sınırlı)
+const ONLINE_WIN = 100, ONLINE_LOSE = 20, ONLINE_DAILY_MATCHES = 12, ONLINE_PAIR_DAILY = 3;
+const onlineQueue = {};      // anahtar -> bekleyen { sock, car, stage }
+const onlineMatches = {};    // id -> maç
+const onlineDaily = {};      // kullanıcı -> { day, n, pairs: {rakip: sayı} }
+let onlineSeq = 1;
+const DAILY_POINT_LIMIT = 3000;                          // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
 const dailyPts = {};
 const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
@@ -148,6 +154,221 @@ mongoose.connect(MONGODB_URI)
 
 app.use(express.static('public'));
 
+
+// ===================== 🤖 BOTLAR (Oyun / Moderatör / Duyuru / Müzik) =====================
+const BOT = { game: '🤖 OyunBot', mod: '🤖 Moderatör', news: '🤖 Duyuru', music: '🤖 Müzik' };
+const botSvg = (emoji, color) => 'data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='32' fill='" + color + "'/><text x='32' y='43' font-size='32' text-anchor='middle'>" + emoji + "</text></svg>");
+const BOT_AV = { [BOT.game]: botSvg('🎲', '#6c5ce7'), [BOT.mod]: botSvg('🛡️', '#d63031'), [BOT.news]: botSvg('📣', '#e17055'), [BOT.music]: botSvg('🎵', '#00b894') };
+const isBotName = (n) => typeof n === 'string' && n.indexOf('🤖') === 0;
+async function botPost(room, bot, text) {            // herkese görünür, kayıt altına alınır
+    try {
+        const m = new Message({ user: bot, text: String(text).slice(0, 500), avatar: BOT_AV[bot] || '', roomId: room, pinned: false });
+        await m.save();
+        io.to(room).emit('chat message', m);
+    } catch (e) { console.error('Bot mesajı gönderilemedi:', e.message); }
+}
+function botWhisper(socket, bot, text) {             // sadece o kişiye görünür, kaydedilmez
+    socket.emit('chat message', { user: bot, text: '🔒 ' + String(text).slice(0, 500), avatar: BOT_AV[bot] || '', roomId: socket.currentRoom || 'global', timestamp: Date.now() });
+}
+const isAdminSock = (s) => !!(s.username && groupSettings.admins.includes(s.username));
+const lc = (s) => String(s || '').toLocaleLowerCase('tr');
+
+// 🛡️ Moderatör: küfür filtresi + spam + susturma
+const BAD_EXACT = new Set(['amk', 'aq', 'amq', 'sik', 'göt', 'ibne', 'puşt', 'yarak', 'gavat', 'kahpe', 'sürtük', 'orospu', 'piç']);
+const BAD_STEMS = ['orospu', 'siktir', 'sikeyim', 'sikerim', 'sikik', 'yarak', 'amcık', 'amcik', 'amına', 'amina', 'pezevenk', 'şerefsiz', 'serefsiz'];
+function hasBadWord(text) {
+    const toks = lc(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    for (const t0 of toks) {
+        const t = t0.replace(/(.)\1+/g, '$1');            // "amkkk" -> "amk", "yarrak" -> "yarak"
+        if (BAD_EXACT.has(t)) return true;
+        for (const s of BAD_STEMS) if (t.indexOf(s) === 0) return true;
+    }
+    return false;
+}
+const modState = {};    // küçük harfli kullanıcı adı -> { times: [], warns: [], mutedUntil }
+const MOD_SPAM_N = 6, MOD_SPAM_MS = 8000, MOD_WARN_MAX = 3, MOD_WARN_WINDOW = 10 * 60000;
+function modOf(name) { const k = lc(name); return modState[k] || (modState[k] = { times: [], warns: [], mutedUntil: 0 }); }
+// true dönerse mesaj yayınlanır
+function moderate(socket, who, text, roomId) {
+    if (!who || isAdminSock(socket)) return true;
+    const st = modOf(who), now = Date.now();
+    if (st.mutedUntil > now) { botWhisper(socket, BOT.mod, 'Susturuldun, ' + Math.ceil((st.mutedUntil - now) / 1000) + ' sn sonra tekrar yazabilirsin.'); return false; }
+    st.times = st.times.filter(t => now - t < MOD_SPAM_MS); st.times.push(now);
+    if (st.times.length >= MOD_SPAM_N) {
+        st.mutedUntil = now + 60000; st.times = [];
+        botPost(roomId, BOT.mod, who + ' çok hızlı mesaj attığı için 1 dakika susturuldu 🤫');
+        return false;
+    }
+    if (text && hasBadWord(text)) {
+        st.warns = st.warns.filter(t => now - t < MOD_WARN_WINDOW); st.warns.push(now);
+        if (st.warns.length >= MOD_WARN_MAX) {
+            st.mutedUntil = now + 5 * 60000; st.warns = [];
+            botPost(roomId, BOT.mod, who + ' küfür nedeniyle 5 dakika susturuldu 🚫');
+        } else {
+            botWhisper(socket, BOT.mod, 'Küfürlü mesaj gönderilmedi. Uyarı ' + st.warns.length + '/' + MOD_WARN_MAX + ' (3. uyarıda 5 dk susturulursun).');
+        }
+        return false;
+    }
+    return true;
+}
+// yönetici moderasyon komutları (mesaj olarak yayınlanmaz)
+function modAdminCommand(socket, text) {
+    const m = /^\/(sustur|susturkaldır|susturkaldir|uyar)\s+(.+)$/i.exec(text.trim());
+    if (!m) return false;
+    if (!isAdminSock(socket)) { botWhisper(socket, BOT.mod, 'Bu komut sadece yöneticiler için.'); return true; }
+    const cmd = lc(m[1]);
+    let rest = m[2].trim(), mins = 5;
+    if (cmd === 'sustur') { const mm = /^(.+?)\s+(\d{1,4})$/.exec(rest); if (mm) { rest = mm[1].trim(); mins = Math.min(1440, Math.max(1, parseInt(mm[2], 10))); } }
+    const target = rest.replace(/^@/, '');
+    if (groupSettings.admins.includes(target)) { botWhisper(socket, BOT.mod, 'Yöneticiler susturulamaz.'); return true; }
+    const st = modOf(target), room = socket.currentRoom || 'global';
+    if (cmd === 'sustur') { st.mutedUntil = Date.now() + mins * 60000; botPost(room, BOT.mod, target + ' ' + mins + ' dakika susturuldu (yönetici kararı).'); }
+    else if (cmd === 'uyar') { botPost(room, BOT.mod, '⚠️ ' + target + ', yönetici seni uyardı. Lütfen kurallara uy.'); }
+    else { st.mutedUntil = 0; st.warns = []; botPost(room, BOT.mod, target + ' kullanıcısının susturması kaldırıldı.'); }
+    return true;
+}
+
+// 🎲 OyunBot
+const GAME_CARS = [['Toyota AE86', 190], ['Honda Civic EK9', 220], ['Nissan Silvia S15', 250], ['Mazda RX-7 FD', 260], ['Subaru Impreza WRX STI', 255], ['Mitsubishi Lancer Evo IX', 250], ['Nissan Skyline GT-R R34', 275], ['Toyota Supra A80', 285], ['Porsche 911 Carrera', 295], ['BMW M3 E46', 250], ['BMW M3 E92', 250], ['Renault Clio Williams', 215], ['Fiat 131 Abarth', 190], ['Ford Focus ST', 248], ['Renault Megane RS', 255], ['Ford Escort Cosworth', 230], ['Lamborghini Aventador', 350], ['Ferrari F40', 324], ['McLaren F1', 386], ['Bugatti Veyron', 407], ['Koenigsegg Jesko', 480], ['Tofaş Şahin', 150], ['Fiat Doğan', 150], ['Volkswagen Golf GTI Mk1', 180]];
+const GAME_REWARD_WIN = 3, GAME_REWARD_DUEL = 2, GAME_DAILY_REWARDS = 5;
+const gameDaily = {}, gameDuel = {}, cmdRate = {};
+async function gameReward(user, n) {
+    const day = trDay(), rec = gameDaily[user] && gameDaily[user].day === day ? gameDaily[user] : { day: day, n: 0 };
+    if (rec.n >= GAME_DAILY_REWARDS) return false;
+    rec.n++; gameDaily[user] = rec;
+    await UserSession.updateOne({ username: user }, { $inc: { points: n } });
+    broadcastActiveUsers();
+    return true;
+}
+const BOT_HELP = 'Komutlar: /zar [yüzlü] • /yazıtura • /tahmin 1-10 (+3 puan) • /hızlı sonra /cevap 1|2 (+2 puan) • /sıralama • /puanım • /günlük • /çal YouTubeLinki • /dur • /müzik • /yardım. (Oyun puanı günde en fazla ' + GAME_DAILY_REWARDS + ' kez verilir.)';
+
+// 🎵 Müzik botu (YouTube): herkes aynı anda dinler
+const roomMusic = {};     // oda -> { id, by, start }
+const MUSIC_MAX_MS = 25 * 60000;
+function ytId(s) { const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{11})/.exec(String(s)); return m ? m[1] : null; }
+function musicState(room) {
+    const m = roomMusic[room];
+    if (!m || Date.now() - m.start > MUSIC_MAX_MS) { delete roomMusic[room]; return { id: null }; }
+    return { id: m.id, by: m.by, offset: Math.floor((Date.now() - m.start) / 1000) };
+}
+
+async function botCommand(socket, room, text, who) {
+    const m = /^\/(\S+)\s*(.*)$/.exec(text.trim());
+    if (!m) return;
+    const cmd = lc(m[1]), arg = m[2].trim();
+    const known = ['zar', 'yazıtura', 'yazitura', 'tahmin', 'hızlı', 'hizli', 'cevap', 'sıralama', 'siralama', 'puanım', 'puanim', 'günlük', 'gunluk', 'çal', 'cal', 'dur', 'müzik', 'muzik', 'yardım', 'yardim', 'komutlar'];
+    if (!known.includes(cmd)) return;
+    const now = Date.now(), rk = lc(who);
+    if (cmdRate[rk] && now - cmdRate[rk] < 1500) return;
+    cmdRate[rk] = now;
+    try {
+        if (cmd === 'yardım' || cmd === 'yardim' || cmd === 'komutlar') return botWhisper(socket, BOT.game, BOT_HELP);
+        if (cmd === 'zar') {
+            let n = parseInt(arg, 10); if (!Number.isFinite(n)) n = 6; n = Math.min(1000, Math.max(2, n));
+            return botPost(room, BOT.game, '🎲 ' + who + ' ' + n + ' yüzlü zar attı: ' + (1 + Math.floor(Math.random() * n)));
+        }
+        if (cmd === 'yazıtura' || cmd === 'yazitura') return botPost(room, BOT.game, '🪙 ' + who + ' parayı attı: ' + (Math.random() < 0.5 ? 'YAZI' : 'TURA'));
+        if (cmd === 'tahmin') {
+            const g = parseInt(arg, 10);
+            if (!(g >= 1 && g <= 10)) return botWhisper(socket, BOT.game, 'Kullanım: /tahmin 1-10 arası bir sayı');
+            const n = 1 + Math.floor(Math.random() * 10);
+            if (g !== n) return botPost(room, BOT.game, '🔢 ' + who + ' ' + g + ' dedi, ben ' + n + ' tuttum. Olmadı, tekrar dene!');
+            const ok = await gameReward(who, GAME_REWARD_WIN);
+            return botPost(room, BOT.game, '🔢 ' + who + ' bildi, ' + n + '! ' + (ok ? '🎉 +' + GAME_REWARD_WIN + ' puan' : '(bugünkü oyun puanı limitin doldu)'));
+        }
+        if (cmd === 'hızlı' || cmd === 'hizli') {
+            const cur = gameDuel[room];
+            if (cur && cur.exp > now) return botWhisper(socket, BOT.game, 'Zaten açık bir soru var: /cevap 1 veya /cevap 2');
+            let a, b; do { a = GAME_CARS[Math.floor(Math.random() * GAME_CARS.length)]; b = GAME_CARS[Math.floor(Math.random() * GAME_CARS.length)]; } while (a === b || a[1] === b[1]);
+            gameDuel[room] = { answer: a[1] > b[1] ? 1 : 2, exp: now + 60000, tried: {} };
+            return botPost(room, BOT.game, '🏁 Hangisi daha hızlı? 1) ' + a[0] + '   2) ' + b[0] + '   → /cevap 1 veya /cevap 2 (60 sn)');
+        }
+        if (cmd === 'cevap') {
+            const d = gameDuel[room];
+            if (!d || d.exp < now) return botWhisper(socket, BOT.game, 'Açık soru yok. /hızlı yaz.');
+            const g = parseInt(arg, 10);
+            if (g !== 1 && g !== 2) return botWhisper(socket, BOT.game, 'Kullanım: /cevap 1 veya /cevap 2');
+            if (d.tried[rk]) return botWhisper(socket, BOT.game, 'Bu soruya zaten cevap verdin.');
+            d.tried[rk] = true;
+            if (g !== d.answer) return botWhisper(socket, BOT.game, 'Yanlış! Başkaları hâlâ deneyebilir.');
+            delete gameDuel[room];
+            const ok = await gameReward(who, GAME_REWARD_DUEL);
+            return botPost(room, BOT.game, '✅ ' + who + ' doğru bildi! ' + (ok ? '+' + GAME_REWARD_DUEL + ' puan' : '(bugünkü oyun puanı limitin doldu)'));
+        }
+        if (cmd === 'sıralama' || cmd === 'siralama') {
+            const top = await UserSession.find({}).sort({ points: -1 }).limit(5);
+            return botPost(room, BOT.game, '🏆 Puan sıralaması: ' + top.map((u, i) => (i + 1) + '. ' + u.username + ' (' + (u.points || 0) + ')').join(' • '));
+        }
+        if (cmd === 'puanım' || cmd === 'puanim') {
+            const u = await UserSession.findOne({ username: who });
+            return botWhisper(socket, BOT.game, 'Puanın: ' + (u ? u.points || 0 : 0));
+        }
+        if (cmd === 'günlük' || cmd === 'gunluk') {
+            const u = await UserSession.findOne({ username: who });
+            return botWhisper(socket, BOT.news, dailyInfoText(u));
+        }
+        if (cmd === 'çal' || cmd === 'cal') {
+            const id = ytId(arg);
+            if (!id) return botWhisper(socket, BOT.music, 'Kullanım: /çal https://youtu.be/... (YouTube linki)');
+            const last = socket.lastPlay || 0;
+            if (now - last < 15000) return botWhisper(socket, BOT.music, 'Biraz bekle, çok sık şarkı değiştiremezsin.');
+            socket.lastPlay = now;
+            roomMusic[room] = { id: id, by: who, start: now };
+            io.to(room).emit('music_state', musicState(room));
+            return botPost(room, BOT.music, '🎵 ' + who + ' bir şarkı açtı: https://youtu.be/' + id + ' — üstteki müzik çubuğundan dinleyebilirsin. Durdurmak için /dur');
+        }
+        if (cmd === 'dur') {
+            if (!roomMusic[room]) return botWhisper(socket, BOT.music, 'Şu an çalan bir şey yok.');
+            delete roomMusic[room];
+            io.to(room).emit('music_state', { id: null });
+            return botPost(room, BOT.music, '⏹️ ' + who + ' müziği durdurdu.');
+        }
+        if (cmd === 'müzik' || cmd === 'muzik') {
+            const st = musicState(room);
+            return botWhisper(socket, BOT.music, st.id ? 'Çalan: https://youtu.be/' + st.id + ' (açan: ' + st.by + ')' : 'Şu an müzik çalmıyor. /çal YouTubeLinki ile aç.');
+        }
+    } catch (e) { console.error('Bot komut hatası:', e); }
+}
+
+// 📣 Duyuru botu
+function dailyInfoText(u) {
+    const ev = eventState();
+    let t = u && u.lastDaily === trDay() ? 'Günlük ödülünü bugün aldın ✅' : 'Günlük giriş ödülünü henüz almadın! Garaj menüsünden al 🎁';
+    if (ev.active) t += ' • 🎄 ' + ev.name + ' etkinliği: ' + ev.daysLeft + ' gün kaldı!';
+    return t;
+}
+let lastAnnounceDay = '';
+const TIPS = ['Arabalarını Modifiye Garajı’nda geliştir: Motor, Lastik, Turbo!', 'Bolu Dağı’nda ücretsiz serbest gezintiye çıkabilirsin 🏔️', 'Arkadaşınla aynı oda koduyla online Touge düellosu yapabilirsiniz 🌐', 'Sesli odaya girmek için üstteki 📞 butonuna bas.', '/yardım yazarak bot komutlarını görebilirsin.'];
+setInterval(() => {
+    try {
+        const hour = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', hour12: false }));
+        const day = trDay();
+        if (hour !== 20 || lastAnnounceDay === day) return;
+        lastAnnounceDay = day;
+        const ev = eventState();
+        botPost('global', BOT.news, '📣 Günaydın değil ama iyi akşamlar sürücüler! ' + (ev.active ? '🎄 ' + ev.name + ' etkinliği bitmeden ' + ev.daysLeft + ' gün kaldı, bosslara bak! ' : '') + 'İpucu: ' + TIPS[Math.floor(Math.random() * TIPS.length)] + ' Günlük ödülünü almayı unutma 🎁');
+    } catch (e) { console.error(e); }
+}, 60000);
+
+// 📞 Sesli odalar (WebRTC): sunucu sadece sinyal taşır, ses doğrudan kullanıcılar arasında akar
+const voiceRooms = {};      // oda -> Map(socket.id -> kullanıcı adı)
+const VOICE_MAX = 8;
+function iceServers() {
+    const l = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+    if (process.env.TURN_URL) l.push({ urls: process.env.TURN_URL.split(','), username: process.env.TURN_USER || '', credential: process.env.TURN_PASS || '' });
+    return l;
+}
+function voiceRosterAll() { const o = {}; for (const r of Object.keys(voiceRooms)) o[r] = Array.from(voiceRooms[r].values()); return o; }
+function voiceLeave(socket) {
+    const r = socket.voiceRoom;
+    if (!r) return;
+    socket.leave('voice:' + r);
+    if (voiceRooms[r]) { voiceRooms[r].delete(socket.id); if (!voiceRooms[r].size) delete voiceRooms[r]; }
+    socket.voiceRoom = null;
+    io.to('voice:' + r).emit('voice_peer_left', { id: socket.id });
+    io.emit('voice_roster', { roomId: r, users: voiceRooms[r] ? Array.from(voiceRooms[r].values()) : [] });
+}
+
 io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
     
@@ -157,6 +378,7 @@ io.on('connection', async (socket) => {
 
     socket.join('global');
     socket.currentRoom = 'global';
+    socket.emit('voice_rosters', voiceRosterAll());
 
     socket.on('set-username', async (data, callback) => {
         let username, avatar;
@@ -171,8 +393,12 @@ io.on('connection', async (socket) => {
         if (!username) {
             return callback({ success: false, message: "Geçersiz isim kanka!" });
         }
+        if (isBotName(username) || username.length > 30) {
+            return callback({ success: false, message: "Bu isim kullanılamaz." });
+        }
         
         try {
+            let isNewUser = false;
             let user = await UserSession.findOne({ username: username });
             if (!user) {
                 user = new UserSession({
@@ -183,6 +409,7 @@ io.on('connection', async (socket) => {
                     inventory: ['AE86 Trueno (Başlangıç)']
                 });
                 await user.save();
+                isNewUser = true;
             } else {
                 user.socketId = socket.id;
                 if (avatar) user.avatar = avatar;
@@ -192,6 +419,11 @@ io.on('connection', async (socket) => {
             socket.username = username;
             callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsMap(user.carMods), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
             broadcastActiveUsers();
+            const welcomeSock = socket, welcomeUser = user;
+            setTimeout(() => {
+                try { botWhisper(welcomeSock, BOT.news, 'Hoş geldin ' + username + '! ' + dailyInfoText(welcomeUser) + ' • Bot komutları için /yardım yaz.'); } catch (e) {}
+            }, 3000);
+            if (isNewUser) botPost('global', BOT.news, '🎉 Yeni sürücü aramıza katıldı: ' + username + '. Hoş geldin!');
         } catch (err) {
             console.error('Kullanıcı kaydedilemedi:', err);
             callback({ success: false, message: "Kayıt hatası!" });
@@ -483,6 +715,7 @@ io.on('connection', async (socket) => {
         try {
             const roomMessages = await Message.find({ roomId: newRoomId }).sort({ timestamp: 1 }).limit(100);
             socket.emit('room_history', roomMessages);
+            socket.emit('music_state', musicState(newRoomId));
         } catch (err) {
             console.error('Oda geçmişi çekilemedi:', err);
         }
@@ -622,6 +855,12 @@ io.on('connection', async (socket) => {
                 } catch (err) { console.error('/puan hatası:', err); say('Sunucu hatası: ' + err.message); }
                 return;
             }
+            const rawText = typeof data.text === 'string' ? data.text : '';
+            if (socket.username && data.user && String(data.user).trim() !== socket.username) data.user = socket.username;   // başkası adına yazmayı engelle
+            if (isBotName(String(data.user || '').trim())) return;
+            const room0 = data.roomId || socket.currentRoom || 'global';
+            if (rawText && modAdminCommand(socket, rawText)) return;
+            if (!moderate(socket, socket.username || String(data.user || '').trim(), rawText, room0)) return;
             const cleanUser = data.user ? data.user.trim() : '';
             const userSession = await UserSession.findOne({ username: cleanUser });
             const userAvatar = userSession ? userSession.avatar : '';
@@ -640,12 +879,130 @@ io.on('connection', async (socket) => {
             await newMessage.save();
 
             io.to(targetRoom).emit('chat message', newMessage);
+            if (rawText.charAt(0) === '/') botCommand(socket, targetRoom, rawText, cleanUser);
         } catch (err) {
             console.error('Mesaj kaydedilemedi:', err);
         }
     });
 
+
+    // ===================== 🌐 ONLINE DÜELLO =====================
+    const onlineCleanup = (why) => {
+        for (const k of Object.keys(onlineQueue)) if (onlineQueue[k] && onlineQueue[k].sock === socket) delete onlineQueue[k];
+        const m = socket.onlineMatch;
+        if (m && !m.over) {
+            const other = m.a.sock === socket ? m.b : m.a;
+            other.sock.emit('touge_online_left', { name: socket.username });
+            m.leftBy = socket.username;
+        }
+        socket.onlineMatch = null;
+    };
+    socket.on('touge_online_find', (data, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        try {
+            if (!socket.username) return reply({ success: false, message: 'Önce giriş yapmalısın.' });
+            data = data || {};
+            const stage = Number(data.stage);
+            if (!Number.isInteger(stage) || stage < 0 || stage >= TOUGE_MIN_TIME.length) return reply({ success: false, message: 'Online sadece normal Kış Touge pistlerinde.' });
+            const car = /^[a-z0-9_]{1,40}$/.test(String(data.car || '')) ? String(data.car) : 'starter';
+            const code = String(data.code || '').toLowerCase().replace(/[^a-z0-9çğıöşü]/g, '').slice(0, 12);
+            onlineCleanup();
+            const key = (code ? 'oda:' + code : 'pist:' + stage) + (code ? ':' + stage : '');
+            const w = onlineQueue[key];
+            if (w && w.sock !== socket && w.sock.connected && w.sock.username !== socket.username) {
+                delete onlineQueue[key];
+                const id = 'om' + (onlineSeq++);
+                const m = { id, stage, a: { sock: w.sock, name: w.sock.username, car: w.car, ready: false, fin: false }, b: { sock: socket, name: socket.username, car, ready: false, fin: false }, over: false, startAt: 0, created: Date.now() };
+                onlineMatches[id] = m; w.sock.onlineMatch = m; socket.onlineMatch = m;
+                m.a.sock.emit('touge_online_matched', { id, stage, side: 0, opp: { name: m.b.name, car: m.b.car } });
+                m.b.sock.emit('touge_online_matched', { id, stage, side: 1, opp: { name: m.a.name, car: m.a.car } });
+                setTimeout(() => { if (!m.over && !m.startAt) { m.over = true; m.a.sock.emit('touge_online_cancelled', {}); m.b.sock.emit('touge_online_cancelled', {}); } }, 25000);
+                setTimeout(() => { m.over = true; delete onlineMatches[id]; }, 15 * 60 * 1000);
+                return reply({ success: true, matched: true });
+            }
+            onlineQueue[key] = { sock: socket, car, stage };
+            reply({ success: true, matched: false });
+        } catch (err) { console.error('online_find hatası:', err); reply({ success: false }); }
+    });
+    socket.on('touge_online_cancel', () => { onlineCleanup(); });
+    socket.on('touge_online_ready', () => {
+        const m = socket.onlineMatch; if (!m || m.over || m.startAt) return;
+        const me = m.a.sock === socket ? m.a : m.b; me.ready = true;
+        if (m.a.ready && m.b.ready) {
+            m.startAt = Date.now() + 2700;        // istemciler 2.7 sn geri sayım yapar
+            m.a.sock.emit('touge_online_go', {}); m.b.sock.emit('touge_online_go', {});
+        }
+    });
+    socket.on('touge_online_pos', (d) => {
+        const m = socket.onlineMatch; if (!m || m.over || !m.startAt || !d) return;
+        const now = Date.now(); if (socket.onlinePosT && now - socket.onlinePosT < 40) return; socket.onlinePosT = now;
+        const other = m.a.sock === socket ? m.b : m.a;
+        other.sock.emit('touge_online_pos', { z: Number(d.z) || 0, x: Number(d.x) || 0, s: Number(d.s) || 0, b: d.b ? 1 : 0 });
+    });
+    socket.on('touge_online_finish', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        const m = socket.onlineMatch;
+        try {
+            if (!m || m.over || !m.startAt) return reply({ success: false });
+            const mine = m.a.sock === socket ? m.a : m.b, other = m.a.sock === socket ? m.b : m.a;
+            const elapsed = (Date.now() - m.startAt) / 1000;
+            if (elapsed < TOUGE_MIN_TIME[m.stage] * 0.85) return reply({ success: false, message: 'Süre geçersiz.' });   // hile: çok hızlı bitiş
+            m.over = true; mine.fin = true;
+            const day = trDay();
+            const give = async (p, opp, base) => {
+                const rec = onlineDaily[p.name] && onlineDaily[p.name].day === day ? onlineDaily[p.name] : { day, n: 0, pairs: {} };
+                const pc = rec.pairs[opp.name] || 0;
+                let add = 0, note = '';
+                if (rec.n >= ONLINE_DAILY_MATCHES) note = 'Bugünkü online puan sınırına ulaştın.';
+                else if (pc >= ONLINE_PAIR_DAILY) note = 'Bu rakiple bugün en fazla ' + ONLINE_PAIR_DAILY + ' ödüllü maç yapılır.';
+                else { add = base; rec.n += 1; rec.pairs[opp.name] = pc + 1; }
+                onlineDaily[p.name] = rec;
+                let pts = null;
+                if (add > 0) { const u = await UserSession.findOneAndUpdate({ username: p.name }, { $inc: { points: add } }, { new: true }); pts = u ? u.points : null; }
+                return { add, note, pts };
+            };
+            const w = await give(mine, other, ONLINE_WIN);
+            const l = m.leftBy === other.name ? { add: 0, note: 'Yarıştan ayrıldın.', pts: null } : await give(other, mine, ONLINE_LOSE);
+            mine.sock.emit('touge_online_result', { won: true, added: w.add, note: w.note, points: w.pts, time: elapsed });
+            other.sock.emit('touge_online_result', { won: false, added: l.add, note: l.note, points: l.pts, time: elapsed });
+            broadcastActiveUsers();
+            reply({ success: true });
+        } catch (err) { console.error('online_finish hatası:', err); reply({ success: false }); }
+    });
+    socket.on('touge_online_leave', () => { onlineCleanup(); });
+
+    // ===================== 📞 SESLİ ODA SİNYALLEŞME =====================
+    socket.on('voice_join', (roomId, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Önce giriş yapmalısın.' });
+        if (typeof roomId !== 'string' || !roomId || roomId.length > 80) return reply({ success: false, message: 'Geçersiz oda.' });
+        if (socket.voiceRoom === roomId) return reply({ success: false, message: 'Zaten bu sesli odadasın.' });
+        voiceLeave(socket);
+        const members = voiceRooms[roomId] || (voiceRooms[roomId] = new Map());
+        if (members.size >= VOICE_MAX) return reply({ success: false, message: 'Sesli oda dolu (en fazla ' + VOICE_MAX + ' kişi).' });
+        const peers = Array.from(members.entries()).map(([id, name]) => ({ id: id, name: name }));
+        members.set(socket.id, socket.username);
+        socket.voiceRoom = roomId;
+        socket.join('voice:' + roomId);
+        socket.to('voice:' + roomId).emit('voice_peer_joined', { id: socket.id, name: socket.username });
+        io.emit('voice_roster', { roomId: roomId, users: Array.from(members.values()) });
+        reply({ success: true, peers: peers, ice: iceServers() });
+    });
+    socket.on('voice_signal', (d) => {
+        if (!d || typeof d.to !== 'string' || !socket.voiceRoom) return;
+        const other = io.sockets.sockets.get(d.to);
+        if (!other || other.voiceRoom !== socket.voiceRoom) return;
+        other.emit('voice_signal', { from: socket.id, name: socket.username, data: d.data });
+    });
+    socket.on('voice_state', (d) => {
+        if (!socket.voiceRoom) return;
+        socket.to('voice:' + socket.voiceRoom).emit('voice_state', { id: socket.id, muted: !!(d && d.muted) });
+    });
+    socket.on('voice_leave', () => { voiceLeave(socket); });
+
     socket.on('disconnect', async () => {
+        onlineCleanup();
+        voiceLeave(socket);
         if (socket.username) {
             await UserSession.updateOne({ username: socket.username }, { socketId: 'offline' });
             broadcastActiveUsers();
