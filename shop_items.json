@@ -62,6 +62,13 @@
     "file": "/arkaplan/eva123.jpeg"
   },
   {
+    "id": "duz_siyah_bedava",
+    "name": "Saf Siyah (Bedava)",
+    "price": 0,
+    "css": "#000000",
+    "market": true
+  },
+  {
     "id": "duz_siyah",
     "name": "Düz Siyah",
     "price": 10,
