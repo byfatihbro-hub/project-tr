@@ -29,8 +29,23 @@ const userSessionSchema = new mongoose.Schema({
     kusCleared: { type: Number, default: 0 },     // Kuşbakışı Touge'da yenilen rakip sayısı
     ownedItems: { type: Array, default: [] },     // mağazadan alınan eşyalar
     equippedBg: { type: String, default: '' },    // seçili arka plan
-    carMods: { type: Array, default: [] }         // araç modifiyeleri: 'araba_id:parca:seviye' (ör. civic_ek9:engine:2)
+    carMods: { type: Array, default: [] },        // araç modifiyeleri: 'araba_id:parca:seviye' (ör. civic_ek9:engine:2)
+    cards: { type: Object, default: {} },         // kartlar (koleksiyon): { araba_id: adet }  -> artık sunucuda tutulur
+    stars: { type: Object, default: {} },         // sentezlenen yıldızlar: { araba_id: 0-2 }  (her yıldız +%7)
+    cardsMigrated: { type: Boolean, default: false }
 });
+const listingSchema = new mongoose.Schema({
+    seller: String, cardId: String, price: Number,
+    status: { type: String, default: 'active' }, buyer: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now }
+});
+const Listing = mongoose.models.Listing || mongoose.model('Listing', listingSchema);
+const groupMetaSchema = new mongoose.Schema({
+    roomId: { type: String, unique: true }, owner: String, members: { type: [String], default: [] },
+    code: String, isPrivate: { type: Boolean, default: true }
+});
+const GroupMeta = mongoose.models.GroupMeta || mongoose.model('GroupMeta', groupMetaSchema);
+const groupMeta = {};   // roomId -> { owner, members, code, isPrivate }  (bellek önbelleği)
 const UserSession = mongoose.models.UserSession || mongoose.model('UserSession', userSessionSchema);
 
 async function broadcastActiveUsers() {
@@ -47,9 +62,19 @@ async function broadcastActiveUsers() {
     }
 }
 
+function groupVisibleTo(roomId, username, isAdm) {
+    const m = groupMeta[roomId];
+    if (!m || !m.isPrivate) return true;
+    return !!(isAdm || (username && m.members.includes(username)));
+}
+async function sendGroupsTo(sock, all) {
+    const groups = all || await Group.find().sort({ timestamp: 1 });
+    const adm = !!(sock.username && groupSettings.admins.includes(sock.username));
+    sock.emit('update_groups', groups.filter(g => groupVisibleTo(g.roomId, sock.username, adm)));
+}
 async function broadcastGroups() {
     const groups = await Group.find().sort({ timestamp: 1 });
-    io.emit('update_groups', groups);
+    for (const sock of io.sockets.sockets.values()) await sendGroupsTo(sock, groups);
 }
 
 // 🔐 Gizli bilgiler Render > Environment kısmından gelir (yoksa eski değer kullanılır)
@@ -57,11 +82,11 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://fatih:fatih123@clu
 const ADMIN_PIN = process.env.ADMIN_PIN || '';   // boşsa PIN ile admin olma ve /puan komutu KAPALI
 
 // 🎁 Günlük giriş ödülleri (7 günlük döngü) ve Kış Touge ödülleri
-const DAILY_REWARDS = [5, 6, 8, 10, 12, 15, 25];
+const DAILY_REWARDS = [20, 25, 30, 40, 50, 65, 120];
 const TOUGE_REWARD = [2, 3, 4, 6, 8, 12, 14, 16, 18, 22];                // rakip sırasına göre
 const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46, 48, 51, 53, 57];         // saniye: bundan hızlı bitiş = hile sayılır
 // Etkinlik aşamaları etkinlik.json içindeki "stages" listesinden okunur (yeni boss eklemek = listeye bir satır eklemek).
-const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 24, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.85, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 26, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 28, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.85, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 32, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 36, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.85, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 42, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 34, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.85, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 38, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 42, "minTime": 55}, {"name": "Kutup Hattı • FİNAL BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.85, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 50, "minTime": 55, "boss": true}];
+const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 24, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.85, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 26, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 28, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.85, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 32, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 36, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.85, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 42, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 34, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.85, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 38, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 42, "minTime": 55}, {"name": "Kutup Hattı • BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.85, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 50, "minTime": 55, "boss": true}, {"name": "Aurora Zirvesi • BOSS", "driver": "Nehir", "rival": "lamborghini_huracan", "skill": 0.93, "pace": 1.0, "seed": 311, "maxCurve": 8.5, "hairpins": 10, "len": 4400, "reward": 60, "minTime": 60, "boss": true, "hard": 1.5}, {"name": "Gece Yarısı Rampası • BOSS", "driver": "Kuzgun", "rival": "ferrari_f40", "skill": 0.93, "pace": 1.0, "seed": 353, "maxCurve": 8.6, "hairpins": 10, "len": 4500, "reward": 64, "minTime": 61, "boss": true, "hard": 1.5}, {"name": "Kar Fırtınası Kalesi • BOSS", "driver": "Demir Reis", "rival": "gma_t50", "skill": 0.94, "pace": 1.0, "seed": 397, "maxCurve": 8.7, "hairpins": 11, "len": 4600, "reward": 68, "minTime": 62, "boss": true, "hard": 1.5}, {"name": "Donmuş Şelale • BOSS", "driver": "Doktor Buz", "rival": "koenigsegg_agera_r", "skill": 0.95, "pace": 1.0, "seed": 443, "maxCurve": 8.8, "hairpins": 11, "len": 4700, "reward": 74, "minTime": 63, "boss": true, "hard": 1.5}, {"name": "Sonsuz Kış • FİNAL BOSS", "driver": "Boran", "rival": "koenigsegg_jesko", "skill": 0.96, "pace": 1.0, "seed": 499, "maxCurve": 9.0, "hairpins": 12, "len": 4900, "reward": 90, "minTime": 65, "boss": true, "hard": 1.5}];
 // 🔧 ARAÇ MODİFİYE: her parça 3 seviye, puanla alınır (puan sunucuda düşer)
 const MOD_PARTS = {
     engine: { name: 'Motor',  cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
@@ -77,7 +102,7 @@ function modsMap(arr) {
     return m;
 }
 const groupRate = {};   // grup kurma hız sınırı
-const MIN_TIME_SLACK = 0.9;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
+const MIN_TIME_SLACK = 0.85;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
 // 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
 const KUS_FIRST = [20, 25, 30, 35, 60, 40, 45, 50, 80];                  // ilk kez yenince
 const KUS_REPEAT = [2, 2, 3, 3, 5, 4, 4, 5, 8];                      // tekrar yenince
@@ -109,9 +134,10 @@ const SHOP_ITEMS = (() => {
 const EVENT = loadJson('etkinlik.json', null);
 const clampN = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
 function eventStages() {
-    const raw = EVENT && Array.isArray(EVENT.stages) && EVENT.stages.length ? EVENT.stages.slice(0, 12) : DEFAULT_EVENT_STAGES;
+    const raw = EVENT && Array.isArray(EVENT.stages) && EVENT.stages.length >= DEFAULT_EVENT_STAGES.length ? EVENT.stages.slice(0, 20) : DEFAULT_EVENT_STAGES;   // eski/kısa etkinlik.json yüklü kalırsa yeni listeye geri düşer
     return raw.map(x => ({
-        reward: Math.floor(clampN(x && x.reward, 1, 80, 14)),
+        reward: Math.floor(clampN(x && x.reward, 1, 150, 14)),
+        hard: clampN(x && x.hard, 1, 2, 1),
         minTime: clampN(x && x.minTime, 20, 300, 50),
         // aşağıdakiler sadece oyuna gösterilmek/kurulmak için istemciye gider
         name: String((x && x.name) || 'Etkinlik').slice(0, 40),
@@ -149,20 +175,126 @@ mongoose.connect(MONGODB_URI)
         }
         groupSettings.icon = dbSettings.icon;
         groupSettings.admins = dbSettings.admins;
+        try { (await GroupMeta.find()).forEach(m => { groupMeta[m.roomId] = { owner: m.owner, members: m.members || [], code: m.code, isPrivate: m.isPrivate !== false }; }); } catch (e) { console.error('GroupMeta yüklenemedi:', e.message); }
 
     }).catch(err => console.error('MongoDB bağlantı hatası:', err));
 
 app.use(express.static('public'));
 
 
+// ===================== 🃏 KARTLAR (sunucuda), PAZAR, TAKAS, SENTEZ =====================
+const CARD_RARITY = {"subaru_spec_d":"limited","subaru_cs400":"limited","civic_ek9":"mythic","r25_turbo":"mythic","r12_gordini":"ultra_rare","r12_sw":"ultra_rare","r21_turbo":"ultra_rare","r5_turbo":"ultra_rare","civic_eg6":"super_rare","renault_filante":"rare","r12_gts":"rare","r19_europa":"rare","clio_esprit_alpine":"normal","clio_6":"normal","twingo_etech":"normal","tofas_dogan_slx":"normal","civic_es":"normal","r5_etech":"normal","twingo_90s":"normal","kia_carnival":"blup","anadol_stc16":"limited","anadol_a1":"limited","clio_rs":"ultra_rare","clio_v6":"mythic","clio_williams":"mythic","dacia_1310":"mythic","fiat_doblo":"normal","doblo_sandstorm":"limited","ferrari_dino":"limited","fiat_131":"normal","fiat_131_abarth":"mythic","fiat_coupe":"mythic","fiat_tempra":"normal","ford_escort_mk1":"normal","ford_escort_rs":"ultra_rare","ford_focus_st":"ultra_rare","ford_sierra_rs":"ultra_rare","ford_taunus":"normal","honda_crv_2015":"normal","leyland_mini":"ultra_rare","megane4_rs":"rare","megane2_rs":"mythic","renault_sport_rs01":"limited","honda_crv_2002":"normal","bmw_e46_coupe":"ultra_rare","ferrari_f40":"limited","fiat_131_abarth_kirmizi":"ultra_rare","golf_r":"super_rare","honda_civic_eg":"super_rare","honda_hrv":"normal","hyundai_i20n":"rare","koenigsegg_agera_r":"limited","bmw_m3_e36":"ultra_rare","mercedes_amg_gt63":"mythic","mazda_rx7_fd":"mythic","tofas_murat_131":"normal","toyota_gr_yaris":"mythic","toyota_corolla_2014":"normal","aston_martin_dbs770":"limited","audi_a3_sportback":"normal","audi_rs3":"limited","audi_r8_v10":"limited","byd_seal":"limited","renault_9_broadway":"normal","bugatti_chiron_ss":"limited","citroen_c3_2005":"normal","corvette_c6_z06":"limited","dodge_viper_gts":"limited","mondial_drift_l":"normal","fiat_egea_sedan":"normal","fiat_linea":"normal","ford_f150":"ultra_rare","ford_transit":"normal","vw_golf_75":"normal","gma_t50":"limited","holden_commodore_ss":"limited","honda_nbox":"normal","honda_nsx_na1":"limited","tofas_kartal_slx":"normal","koenigsegg_jesko":"limited","lamborghini_gallardo":"ultra_rare","lamborghini_huracan":"limited","lamborghini_urus":"limited","nissan_silvia_s15":"limited","onuk_sazan_lm":"limited","opel_corsa_d":"normal","peugeot_partner_tepee":"normal","peugeot_203":"normal","renault_boreal":"ultra_rare","renault_5_duz":"normal","renault_duster":"rare","suzuki_swift":"normal","tesla_roadster":"limited","togg_t10x":"limited","toyota_yaris":"normal","vw_touareg_w12":"limited","volvo_850_t5r":"ultra_rare","volvo_xc40":"ultra_rare","volvo_xc90":"ultra_rare","nissan_s30z_devil":"limited"};
+const RARITY_W = { normal: 9, rare: 5, super_rare: 3, ultra_rare: 1.8, mythic: 0.9, limited: 0.4, blup: 1 };
+const CARD_IDS = Object.keys(CARD_RARITY);
+const BOX_COST = 50;
+const SITE_SELL = { normal: 5, rare: 10, super_rare: 18, ultra_rare: 30, mythic: 50, limited: 90, blup: 40 };   // siteye satış fiyatı (bilerek düşük)
+const MARKET_MAX_PRICE = 100000, MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 10;
+const SYNTH_NEED = 10, SYNTH_MAX = 2;      // 10 kopya = +1 yıldız (+%7), en fazla 2 yıldız
+const TRADE_TTL = 5 * 60000;
+
+let _lockP = Promise.resolve();
+function withLock(fn) { const run = _lockP.then(() => fn()); _lockP = run.catch(() => {}); return run; }
+
+function pickCardServer() {
+    let total = 0; for (const id of CARD_IDS) total += RARITY_W[CARD_RARITY[id]] || 1;
+    let r = Math.random() * total;
+    for (const id of CARD_IDS) { r -= RARITY_W[CARD_RARITY[id]] || 1; if (r < 0) return id; }
+    return CARD_IDS[CARD_IDS.length - 1];
+}
+function cleanCards(o) {
+    const out = {};
+    if (o && typeof o === 'object') for (const id of CARD_IDS) { const n = Math.floor(Number(o[id])); if (n > 0) out[id] = n; }
+    return out;
+}
+// kullanıcı hesabı üzerinde tek adımda (atomik) puan/kart değişikliği. Eksiye düşecekse null döner.
+// keep: kartlardan en az bu kadar kopya kalmalı (varsayılan 0)
+async function adjustUser(username, d, keep) {
+    const filter = { username: username }, inc = {};
+    if (d.points) { inc.points = d.points; if (d.points < 0) filter.points = { $gte: -d.points }; }
+    for (const id of Object.keys(d.cards || {})) {
+        const n = d.cards[id]; if (!n) continue;
+        inc['cards.' + id] = n;
+        if (n < 0) filter['cards.' + id] = { $gte: -n + (keep || 0) };
+    }
+    if (!Object.keys(inc).length) return UserSession.findOne({ username: username });
+    return UserSession.findOneAndUpdate(filter, { $inc: inc }, { new: true });
+}
+function socketsOf(username) {
+    const out = [];
+    for (const s of io.sockets.sockets.values()) if (s.username === username) out.push(s);
+    return out;
+}
+async function pushCards(username) {
+    try {
+        const u = await UserSession.findOne({ username: username });
+        if (!u) return;
+        const payload = { cards: cleanCards(u.cards), stars: u.stars || {}, points: u.points };
+        socketsOf(username).forEach(s => s.emit('cards_update', payload));
+    } catch (e) { console.error('pushCards:', e.message); }
+}
+const trades = {}; let tradeSeq = 1;
+function cleanMap(o, maxKinds, maxN) {
+    const out = {}; let k = 0;
+    if (o && typeof o === 'object') for (const id of Object.keys(o)) {
+        if (!CARD_RARITY[id]) continue;
+        const n = Math.floor(Number(o[id])); if (!(n > 0)) continue;
+        if (++k > maxKinds) break;
+        out[id] = Math.min(maxN, n);
+    }
+    return out;
+}
+const cleanPts = (v) => { const n = Math.floor(Number(v)); return n > 0 ? Math.min(1000000, n) : 0; };
+const negMap = (m) => { const o = {}; Object.keys(m).forEach(k => o[k] = -m[k]); return o; };
+
+// ===================== 🤖 YAPAY ZEKA BOTLARI (Claude API) =====================
+const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
+const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
+const AI_USER_DAILY = 40, AI_GLOBAL_DAILY = 600;
+const aiUse = { day: '', global: 0, users: {} };
+function aiAllowed(user) {
+    const d = trDay();
+    if (aiUse.day !== d) { aiUse.day = d; aiUse.global = 0; aiUse.users = {}; }
+    if (aiUse.global >= AI_GLOBAL_DAILY) return 'Bugünlük yapay zeka limiti doldu, yarın tekrar dene.';
+    if ((aiUse.users[user] || 0) >= AI_USER_DAILY) return 'Bugünlük yapay zeka hakkın doldu (günde ' + AI_USER_DAILY + ').';
+    aiUse.global++; aiUse.users[user] = (aiUse.users[user] || 0) + 1;
+    return '';
+}
+async function callClaude(system, messages, maxTokens) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens || 350, system: system, messages: messages }),
+        signal: AbortSignal.timeout(25000)
+    });
+    if (!r.ok) throw new Error('AI ' + r.status);
+    const j = await r.json();
+    return (j.content || []).map(b => b.text || '').join('').trim();
+}
+const CHAT_SYSTEM = 'Sen "Project TR" adlı arkadaş grubu sitesinin sohbet botusun. Türkçe, samimi, kısa (en fazla 3-4 cümle) konuş. Site: araba kartları, Kış Touge yarışları, garaj, sandık açma. Argo kullanabilirsin ama küfür, nefret, cinsel içerik ve tehlikeli talimat verme. Emin olmadığın şeyi uydurma.';
+const RESEARCH_SYSTEM = 'Sen bir araştırma asistanısın. Türkçe, net ve doğru cevap ver (en fazla 6 cümle). Kaynak metin verilmişse ona dayan; yoksa genel bilginle cevapla ve emin olmadığın yerleri belirt. Uydurma bilgi verme. Zararlı talimat verme.';
+const chatMem = {};   // kullanıcı -> { t, msgs: [] }
+async function wikiLookup(q) {
+    try {
+        const sr = await fetch('https://tr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=' + encodeURIComponent(q), { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'ProjectTR-Bot/1.0' } });
+        const sj = await sr.json();
+        const hit = sj && sj.query && sj.query.search && sj.query.search[0];
+        if (!hit) return null;
+        const pr = await fetch('https://tr.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hit.title.replace(/ /g, '_')), { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'ProjectTR-Bot/1.0' } });
+        const pj = await pr.json();
+        if (!pj || !pj.extract) return null;
+        return { title: pj.title || hit.title, extract: String(pj.extract).slice(0, 1500), url: (pj.content_urls && pj.content_urls.desktop && pj.content_urls.desktop.page) || '' };
+    } catch (e) { return null; }
+}
+
+
 // ===================== 🤖 BOTLAR (Oyun / Moderatör / Duyuru / Müzik) =====================
-const BOT = { game: '🤖 OyunBot', mod: '🤖 Moderatör', news: '🤖 Duyuru', music: '🤖 Müzik' };
+const BOT = { game: '🤖 OyunBot', mod: '🤖 Moderatör', news: '🤖 Duyuru', music: '🤖 Müzik', chat: '🤖 Sohbet', research: '🤖 Araştırma' };
 const botSvg = (emoji, color) => 'data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='32' fill='" + color + "'/><text x='32' y='43' font-size='32' text-anchor='middle'>" + emoji + "</text></svg>");
-const BOT_AV = { [BOT.game]: botSvg('🎲', '#6c5ce7'), [BOT.mod]: botSvg('🛡️', '#d63031'), [BOT.news]: botSvg('📣', '#e17055'), [BOT.music]: botSvg('🎵', '#00b894') };
+const BOT_AV = { [BOT.game]: botSvg('🎲', '#6c5ce7'), [BOT.mod]: botSvg('🛡️', '#d63031'), [BOT.news]: botSvg('📣', '#e17055'), [BOT.music]: botSvg('🎵', '#00b894'), [BOT.chat]: botSvg('💬', '#0984e3'), [BOT.research]: botSvg('🔎', '#fdcb6e') };
 const isBotName = (n) => typeof n === 'string' && n.indexOf('🤖') === 0;
 async function botPost(room, bot, text) {            // herkese görünür, kayıt altına alınır
     try {
-        const m = new Message({ user: bot, text: String(text).slice(0, 500), avatar: BOT_AV[bot] || '', roomId: room, pinned: false });
+        const m = new Message({ user: bot, text: String(text).slice(0, 1000), avatar: BOT_AV[bot] || '', roomId: room, pinned: false });
         await m.save();
         io.to(room).emit('chat message', m);
     } catch (e) { console.error('Bot mesajı gönderilemedi:', e.message); }
@@ -240,7 +372,7 @@ async function gameReward(user, n) {
     broadcastActiveUsers();
     return true;
 }
-const BOT_HELP = 'Komutlar: /zar [yüzlü] • /yazıtura • /tahmin 1-10 (+3 puan) • /hızlı sonra /cevap 1|2 (+2 puan) • /sıralama • /puanım • /günlük • /çal YouTubeLinki • /dur • /müzik • /yardım. (Oyun puanı günde en fazla ' + GAME_DAILY_REWARDS + ' kez verilir.)';
+const BOT_HELP = 'Komutlar: /zar [yüzlü] • /yazıtura • /tahmin 1-10 (+3 puan) • /hızlı sonra /cevap 1|2 (+2 puan) • /sıralama • /puanım • /günlük • /çal YouTubeLinki • /dur • /müzik • /bot mesaj (sohbet botu) • /araştır konu • /yardım. (Oyun puanı günde en fazla ' + GAME_DAILY_REWARDS + ' kez verilir.)';
 
 // 🎵 Müzik botu (YouTube): herkes aynı anda dinler
 const roomMusic = {};     // oda -> { id, by, start }
@@ -256,13 +388,15 @@ async function botCommand(socket, room, text, who) {
     const m = /^\/(\S+)\s*(.*)$/.exec(text.trim());
     if (!m) return;
     const cmd = lc(m[1]), arg = m[2].trim();
-    const known = ['zar', 'yazıtura', 'yazitura', 'tahmin', 'hızlı', 'hizli', 'cevap', 'sıralama', 'siralama', 'puanım', 'puanim', 'günlük', 'gunluk', 'çal', 'cal', 'dur', 'müzik', 'muzik', 'yardım', 'yardim', 'komutlar'];
+    const known = ['zar', 'yazıtura', 'yazitura', 'tahmin', 'hızlı', 'hizli', 'cevap', 'sıralama', 'siralama', 'puanım', 'puanim', 'günlük', 'gunluk', 'çal', 'cal', 'dur', 'müzik', 'muzik', 'yardım', 'yardim', 'komutlar', 'bot', 'sor', 'araştır', 'arastir', 'araştirma', 'ara'];
     if (!known.includes(cmd)) return;
     const now = Date.now(), rk = lc(who);
     if (cmdRate[rk] && now - cmdRate[rk] < 1500) return;
     cmdRate[rk] = now;
     try {
         if (cmd === 'yardım' || cmd === 'yardim' || cmd === 'komutlar') return botWhisper(socket, BOT.game, BOT_HELP);
+        if (cmd === 'bot' || cmd === 'sor') { if (!arg) return botWhisper(socket, BOT.chat, 'Kullanım: /bot merhaba, nasılsın?'); return aiChat(socket, room, who, arg, false); }
+        if (cmd === 'araştır' || cmd === 'arastir' || cmd === 'araştirma' || cmd === 'ara') { if (!arg) return botWhisper(socket, BOT.research, 'Kullanım: /araştır Toyota Supra'); return aiResearch(socket, room, who, arg); }
         if (cmd === 'zar') {
             let n = parseInt(arg, 10); if (!Number.isFinite(n)) n = 6; n = Math.min(1000, Math.max(2, n));
             return botPost(room, BOT.game, '🎲 ' + who + ' ' + n + ' yüzlü zar attı: ' + (1 + Math.floor(Math.random() * n)));
@@ -330,6 +464,34 @@ async function botCommand(socket, room, text, who) {
     } catch (e) { console.error('Bot komut hatası:', e); }
 }
 
+// 🧠 Sohbet + Araştırma botları (Claude API; anahtar yoksa araştırma Vikipedi'den çalışır)
+function onlineHumans() { const set = new Set(); for (const s of io.sockets.sockets.values()) if (s.username) set.add(s.username); return set.size; }
+async function aiChat(socket, room, who, text, auto) {
+    if (!AI_KEY) { if (!auto) botWhisper(socket, BOT.chat, 'Sohbet botu henüz açık değil (yöneticinin Render\'a ANTHROPIC_API_KEY eklemesi gerekir).'); return; }
+    const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.chat, lim);
+    const mem = chatMem[who] && Date.now() - chatMem[who].t < 30 * 60000 ? chatMem[who] : (chatMem[who] = { t: 0, msgs: [] });
+    mem.msgs.push({ role: 'user', content: who + ': ' + text.slice(0, 500) }); mem.msgs = mem.msgs.slice(-8);
+    while (mem.msgs.length && mem.msgs[0].role !== 'user') mem.msgs.shift();
+    try {
+        const out = await callClaude(CHAT_SYSTEM, mem.msgs, 300);
+        mem.msgs.push({ role: 'assistant', content: out }); mem.t = Date.now();
+        await botPost(room, BOT.chat, out || '...');
+    } catch (e) { console.error('AI sohbet hatası:', e.message); mem.msgs.pop(); botWhisper(socket, BOT.chat, 'Şu an cevap veremiyorum, biraz sonra tekrar dene.'); }
+}
+async function aiResearch(socket, room, who, q) {
+    const wiki = await wikiLookup(q);
+    if (!AI_KEY) {
+        if (!wiki) return botPost(room, BOT.research, '🔎 "' + q + '" için Vikipedi\'de bir şey bulamadım.');
+        return botPost(room, BOT.research, '🔎 ' + wiki.title + ': ' + wiki.extract.slice(0, 600) + (wiki.url ? ' (' + wiki.url + ')' : ''));
+    }
+    const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.research, lim);
+    try {
+        const ctx = wiki ? 'Kaynak (Vikipedi - ' + wiki.title + '): ' + wiki.extract + '\n\n' : 'Kaynak bulunamadı, genel bilginle cevapla ve bunu belirt.\n\n';
+        const out = await callClaude(RESEARCH_SYSTEM, [{ role: 'user', content: ctx + 'Soru/konu: ' + q.slice(0, 300) }], 500);
+        await botPost(room, BOT.research, '🔎 ' + out + (wiki && wiki.url ? ' (Kaynak: ' + wiki.url + ')' : ''));
+    } catch (e) { console.error('AI araştırma hatası:', e.message); botWhisper(socket, BOT.research, 'Araştırma şu an yapılamadı, biraz sonra tekrar dene.'); }
+}
+
 // 📣 Duyuru botu
 function dailyInfoText(u) {
     const ev = eventState();
@@ -369,6 +531,14 @@ function voiceLeave(socket) {
     io.emit('voice_roster', { roomId: r, users: voiceRooms[r] ? Array.from(voiceRooms[r].values()) : [] });
 }
 
+function canAccessRoom(socket, roomId) {
+    if (typeof roomId !== 'string' || roomId.length > 100) return false;
+    if (roomId === 'global') return true;
+    const u = socket.username; if (!u) return false;
+    if (roomId.indexOf('group-') === 0) return groupVisibleTo(roomId, u, groupSettings.admins.includes(u));
+    if (roomId.indexOf('dm_') === 0) return roomId.indexOf('dm_' + u + '_') === 0 || roomId.slice(-(u.length + 1)) === '_' + u;
+    return false;
+}
 io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
     
@@ -417,8 +587,9 @@ io.on('connection', async (socket) => {
             }
 
             socket.username = username;
-            callback({ success: true, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsMap(user.carMods), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
+            callback({ success: true, cards: cleanCards(user.cards), stars: user.stars || {}, cardsMigrated: !!user.cardsMigrated, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsMap(user.carMods), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
             broadcastActiveUsers();
+            sendGroupsTo(socket);
             const welcomeSock = socket, welcomeUser = user;
             setTimeout(() => {
                 try { botWhisper(welcomeSock, BOT.news, 'Hoş geldin ' + username + '! ' + dailyInfoText(welcomeUser) + ' • Bot komutları için /yardım yaz.'); } catch (e) {}
@@ -432,38 +603,20 @@ io.on('connection', async (socket) => {
 
     // 🎁 KUTU AÇMA VE ARAÇ DÜŞÜRME SİSTEMİ
     socket.on('open_box', async (cost, callback) => {
-        if (!socket.username) return;
+        if (typeof callback !== 'function') return;
+        if (!socket.username) return callback({ success: false, message: 'Giriş yapmamışsın.' });
         try {
-            let user = await UserSession.findOne({ username: socket.username });
-            if (!user || user.points < cost) {
-                return callback({ success: false, message: "Yetersiz puan kanka!" });
-            }
-
-            user.points -= cost;
-
-            // Çıkabilecek efsane JDM / Koleksiyon arabaları
-            const possibleCars = [
-                { name: 'Nissan Skyline GT-R R34 V-Spec', rarity: 'Efsanevi 🌟' },
-                { name: 'Mazda RX-7 FD3S (Spirit R)', rarity: 'Nadir 🔥' },
-                { name: 'Toyota Supra MK4 (2JZ)', rarity: 'Efsanevi 🌟' },
-                { name: 'Honda Civic EG6 SiR', rarity: 'Klasik ⚡' },
-                { name: 'Mitsubishi Lancer Evolution IX', rarity: 'Nadir 🔥' },
-                { name: 'Renault Toros SW (Project TR Special)', rarity: 'Özel Kasa 😎' }
-            ];
-
-            const wonCar = possibleCars[Math.floor(Math.random() * possibleCars.length)];
-            user.inventory.push(wonCar.name);
-            await user.save();
-
-            callback({ 
-                success: true, 
-                remainingPoints: user.points, 
-                wonCar: wonCar 
-            });
+            // fiyat sunucuda sabit (istemciden gelen 'cost' artık dikkate alınmaz); kartı sunucu seçer
+            const cardId = pickCardServer();
+            const r = await UserSession.findOneAndUpdate(
+                { username: socket.username, points: { $gte: BOX_COST } },
+                { $inc: { points: -BOX_COST, ['cards.' + cardId]: 1 } }, { new: true });
+            if (!r) return callback({ success: false, message: 'Yetersiz puan kanka!' });
+            callback({ success: true, remainingPoints: r.points, cardId: cardId, count: (r.cards || {})[cardId] || 1, cards: cleanCards(r.cards) });
             broadcastActiveUsers();
         } catch (err) {
             console.error('Kutu açma hatası:', err);
-            callback({ success: false, message: "Sunucu hatası!" });
+            callback({ success: false, message: 'Sunucu hatası!' });
         }
     });
 
@@ -581,7 +734,7 @@ io.on('connection', async (socket) => {
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return cb({ success: false });
-            cb({ success: true, points: u.points, mods: modsMap(u.carMods), parts: MOD_PARTS });
+            cb({ success: true, points: u.points, mods: modsMap(u.carMods), stars: u.stars || {}, parts: MOD_PARTS });
         } catch (err) { console.error('mods_get hatası:', err); cb({ success: false }); }
     });
     socket.on('mod_buy', async (data, cb) => {
@@ -706,6 +859,7 @@ io.on('connection', async (socket) => {
     });
 
     socket.on('switch_room', async (newRoomId) => {
+        if (!canAccessRoom(socket, newRoomId)) return socket.emit('group_deleted', 'global');
         if (socket.currentRoom) {
             socket.leave(socket.currentRoom);
         }
@@ -736,8 +890,11 @@ io.on('connection', async (socket) => {
             const gId = 'group-' + now + '-' + Math.floor(Math.random() * 1000);
             const newGroup = new Group({ roomId: gId, name: name, owner: socket.username });
             await newGroup.save();
+            const code = require('crypto').randomBytes(6).toString('hex');
+            groupMeta[gId] = { owner: socket.username, members: [socket.username], code: code, isPrivate: true };
+            await new GroupMeta({ roomId: gId, owner: socket.username, members: [socket.username], code: code, isPrivate: true }).save();
             await broadcastGroups();
-            reply({ success: true, roomId: gId, name: name });
+            reply({ success: true, roomId: gId, name: name, code: code });
         } catch (err) {
             console.error('Grup oluşturulamadı:', err);
             reply({ success: false, message: 'Grup kurulamadı, tekrar dene.' });
@@ -753,6 +910,7 @@ io.on('connection', async (socket) => {
             if (!(groupSettings.admins.includes(socket.username) || (g.owner && g.owner === socket.username))) return;
             await Group.deleteOne({ roomId: roomId });
             await Message.deleteMany({ roomId: roomId });
+            delete groupMeta[roomId]; await GroupMeta.deleteOne({ roomId: roomId });
             await broadcastGroups();
             io.to(roomId).emit('group_deleted', 'global');
         } catch (err) {
@@ -865,6 +1023,7 @@ io.on('connection', async (socket) => {
             const userSession = await UserSession.findOne({ username: cleanUser });
             const userAvatar = userSession ? userSession.avatar : '';
             const targetRoom = data.roomId || socket.currentRoom || 'global';
+            if (!canAccessRoom(socket, targetRoom)) return;
 
             const newMessage = new Message({
                 user: cleanUser,
@@ -880,6 +1039,7 @@ io.on('connection', async (socket) => {
 
             io.to(targetRoom).emit('chat message', newMessage);
             if (rawText.charAt(0) === '/') botCommand(socket, targetRoom, rawText, cleanUser);
+            else if (AI_KEY && targetRoom === 'global' && rawText.length > 1 && onlineHumans() === 1) aiChat(socket, targetRoom, cleanUser, rawText, true);
         } catch (err) {
             console.error('Mesaj kaydedilemedi:', err);
         }
@@ -971,11 +1131,267 @@ io.on('connection', async (socket) => {
     });
     socket.on('touge_online_leave', () => { onlineCleanup(); });
 
+    // ===================== 🃏 KARTLAR / SENTEZ / SİTEYE SATIŞ =====================
+    const needLogin = (cb) => { if (typeof cb === 'function') cb({ success: false, message: 'Önce giriş yapmalısın.' }); };
+    socket.on('cards_get', async (cb) => {
+        if (typeof cb !== 'function') return;
+        if (!socket.username) return needLogin(cb);
+        const u = await UserSession.findOne({ username: socket.username });
+        cb({ success: !!u, cards: cleanCards(u && u.cards), stars: (u && u.stars) || {}, points: u ? u.points : 0, cardsMigrated: !!(u && u.cardsMigrated) });
+    });
+    // eski (tarayıcıdaki) koleksiyonu bir kereliğine sunucuya aktarır
+    socket.on('cards_migrate', async (local, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        try {
+            const clean = {}; let total = 0;
+            if (local && typeof local === 'object') for (const id of CARD_IDS) {
+                let n = Math.floor(Number(local[id])); if (!(n > 0)) continue;
+                n = Math.min(40, n); if (total + n > 300) break; total += n; clean[id] = n;
+            }
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            if (!u.cardsMigrated) {
+                const merged = cleanCards(u.cards);
+                Object.keys(clean).forEach(id => { merged[id] = Math.max(merged[id] || 0, clean[id]); });
+                await UserSession.updateOne({ username: socket.username, cardsMigrated: { $ne: true } }, { $set: { cards: merged, cardsMigrated: true } });
+            }
+            const f = await UserSession.findOne({ username: socket.username });
+            reply({ success: true, cards: cleanCards(f.cards), stars: f.stars || {} });
+        } catch (e) { console.error('cards_migrate:', e); reply({ success: false }); }
+    });
+    socket.on('card_synth', (id, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        if (!CARD_RARITY[id]) return reply({ success: false, message: 'Böyle bir kart yok.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            const stars = (u && u.stars) || {};
+            if ((stars[id] || 0) >= SYNTH_MAX) return reply({ success: false, message: 'Bu araba zaten en üst seviyede (★' + SYNTH_MAX + ').' });
+            const r = await UserSession.findOneAndUpdate(
+                { username: socket.username, ['cards.' + id]: { $gte: SYNTH_NEED } },
+                { $inc: { ['cards.' + id]: -SYNTH_NEED, ['stars.' + id]: 1 } }, { new: true });
+            if (!r) return reply({ success: false, message: 'Sentez için aynı karttan ' + SYNTH_NEED + ' kopya gerekir.' });
+            reply({ success: true, cards: cleanCards(r.cards), stars: r.stars || {}, level: (r.stars || {})[id] || 1 });
+        } catch (e) { console.error('card_synth:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+    socket.on('card_sell_site', (d, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        const id = d && d.id, n = Math.floor(Number(d && d.n)) || 1;
+        if (!CARD_RARITY[id] || n < 1 || n > 100) return reply({ success: false, message: 'Geçersiz istek.' });
+        try {
+            const gain = SITE_SELL[CARD_RARITY[id]] * n;
+            const r = await UserSession.findOneAndUpdate(
+                { username: socket.username, ['cards.' + id]: { $gte: n + 1 } },      // en az 1 kopya hep kalır
+                { $inc: { ['cards.' + id]: -n, points: gain } }, { new: true });
+            if (!r) return reply({ success: false, message: 'Sadece fazla kopyaları satabilirsin (en az 1 tane kalmalı).' });
+            broadcastActiveUsers();
+            reply({ success: true, gained: gain, points: r.points, cards: cleanCards(r.cards) });
+        } catch (e) { console.error('card_sell_site:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+
+    // ===================== 🏪 KULLANICI PAZARI =====================
+    socket.on('market_list', async (cb) => {
+        if (typeof cb !== 'function') return;
+        if (!socket.username) return needLogin(cb);
+        try {
+            const l = await Listing.find({ status: 'active' }).sort({ createdAt: -1 }).limit(150);
+            cb({ success: true, fee: MARKET_FEE, siteSell: SITE_SELL, listings: l.map(x => ({ id: String(x._id), seller: x.seller, cardId: x.cardId, price: x.price })) });
+        } catch (e) { console.error('market_list:', e); cb({ success: false }); }
+    });
+    socket.on('market_create', (d, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        const id = d && d.id, price = Math.floor(Number(d && d.price));
+        if (!CARD_RARITY[id]) return reply({ success: false, message: 'Böyle bir kart yok.' });
+        if (!(price >= 1 && price <= MARKET_MAX_PRICE)) return reply({ success: false, message: 'Fiyat 1 ile ' + MARKET_MAX_PRICE + ' arası olmalı.' });
+        try {
+            const mine = await Listing.countDocuments({ seller: socket.username, status: 'active' });
+            if (mine >= MARKET_MAX_LISTINGS) return reply({ success: false, message: 'En fazla ' + MARKET_MAX_LISTINGS + ' ilanın olabilir.' });
+            const r = await UserSession.findOneAndUpdate(
+                { username: socket.username, ['cards.' + id]: { $gte: 2 } },            // sadece fazla kopya satılır
+                { $inc: { ['cards.' + id]: -1 } }, { new: true });
+            if (!r) return reply({ success: false, message: 'Sadece fazla kopyaları satabilirsin (en az 1 tane kalmalı).' });
+            const l = new Listing({ seller: socket.username, cardId: id, price: price });
+            await l.save();
+            io.emit('market_changed');
+            reply({ success: true, cards: cleanCards(r.cards) });
+        } catch (e) { console.error('market_create:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+    socket.on('market_cancel', (listingId, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        try {
+            const l = await Listing.findOneAndUpdate({ _id: listingId, seller: socket.username, status: 'active' }, { $set: { status: 'cancelled' } }, { new: true });
+            if (!l) return reply({ success: false, message: 'İlan bulunamadı.' });
+            const r = await adjustUser(socket.username, { cards: { [l.cardId]: 1 } });
+            io.emit('market_changed');
+            reply({ success: true, cards: cleanCards(r && r.cards) });
+        } catch (e) { console.error('market_cancel:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+    socket.on('market_buy', (listingId, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        try {
+            const l0 = await Listing.findOne({ _id: listingId, status: 'active' });
+            if (!l0) return reply({ success: false, message: 'Bu ilan artık yok.' });
+            if (l0.seller === socket.username) return reply({ success: false, message: 'Kendi ilanını alamazsın (iptal edebilirsin).' });
+            const paid = await adjustUser(socket.username, { points: -l0.price });
+            if (!paid) return reply({ success: false, message: 'Yetersiz puan kanka!' });
+            const claimed = await Listing.findOneAndUpdate({ _id: listingId, status: 'active' }, { $set: { status: 'sold', buyer: socket.username } }, { new: true });
+            if (!claimed) { await adjustUser(socket.username, { points: l0.price }); return reply({ success: false, message: 'Bu ilan az önce satıldı.' }); }
+            const got = await adjustUser(socket.username, { cards: { [l0.cardId]: 1 } });
+            const income = Math.floor(l0.price * (1 - MARKET_FEE));
+            await adjustUser(l0.seller, { points: income });
+            io.emit('market_changed');
+            broadcastActiveUsers();
+            const seller = await UserSession.findOne({ username: l0.seller });
+            socketsOf(l0.seller).forEach(s => s.emit('market_sold', { cardId: l0.cardId, buyer: socket.username, income: income }));
+            pushCards(l0.seller);
+            reply({ success: true, points: paid.points, cards: cleanCards(got && got.cards), cardId: l0.cardId });
+        } catch (e) { console.error('market_buy:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+
+    // ===================== 🔁 TAKAS (kart + puan) =====================
+    socket.on('trade_offer', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        try {
+            const to = String((d && d.to) || '').trim();
+            if (!to || to === socket.username) return reply({ success: false, message: 'Geçerli bir kullanıcı seç.' });
+            const target = socketsOf(to)[0];
+            if (!target) return reply({ success: false, message: to + ' şu an çevrimiçi değil.' });
+            const t = {
+                id: String(tradeSeq++), from: socket.username, to: to, exp: Date.now() + TRADE_TTL,
+                giveCards: cleanMap(d.giveCards, 8, 50), givePoints: cleanPts(d.givePoints),
+                askCards: cleanMap(d.askCards, 8, 50), askPoints: cleanPts(d.askPoints)
+            };
+            if (!Object.keys(t.giveCards).length && !t.givePoints && !Object.keys(t.askCards).length && !t.askPoints) return reply({ success: false, message: 'Teklifte bir şey yok.' });
+            const pend = Object.values(trades).filter(x => x.from === socket.username && x.exp > Date.now()).length;
+            if (pend >= 3) return reply({ success: false, message: 'En fazla 3 açık teklifin olabilir.' });
+            trades[t.id] = t;
+            target.emit('trade_incoming', { id: t.id, from: t.from, giveCards: t.giveCards, givePoints: t.givePoints, askCards: t.askCards, askPoints: t.askPoints, exp: t.exp });
+            socketsOf(to).forEach(s => s !== target && s.emit('trade_incoming', { id: t.id, from: t.from, giveCards: t.giveCards, givePoints: t.givePoints, askCards: t.askCards, askPoints: t.askPoints, exp: t.exp }));
+            reply({ success: true, id: t.id });
+        } catch (e) { console.error('trade_offer:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    });
+    socket.on('trade_cancel', (id, cb) => {
+        const t = trades[id];
+        if (t && t.from === socket.username) { delete trades[id]; socketsOf(t.to).forEach(s => s.emit('trade_result', { id: id, status: 'cancelled', message: t.from + ' teklifi geri çekti.' })); }
+        if (typeof cb === 'function') cb({ success: true });
+    });
+    socket.on('trade_respond', (d, cb) => withLock(async () => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        const t = trades[d && d.id];
+        if (!t || t.to !== socket.username || t.exp < Date.now()) { if (t && t.exp < Date.now()) delete trades[t.id]; return reply({ success: false, message: 'Teklif bulunamadı veya süresi doldu.' }); }
+        delete trades[t.id];
+        if (!d.accept) { socketsOf(t.from).forEach(s => s.emit('trade_result', { id: t.id, status: 'declined', message: t.to + ' teklifini reddetti.' })); return reply({ success: true, status: 'declined' }); }
+        try {
+            // 1) teklif eden verdiklerini öder  2) alıcı istenenleri öder  3) iki taraf karşılığını alır
+            const a = await adjustUser(t.from, { points: -t.givePoints, cards: negMap(t.giveCards) });
+            if (!a) { const m = t.from + ' artık teklifteki kartlara/puana sahip değil.'; socketsOf(t.from).concat(socketsOf(t.to)).forEach(s => s.emit('trade_result', { id: t.id, status: 'failed', message: m })); return reply({ success: false, message: m }); }
+            const b = await adjustUser(t.to, { points: -t.askPoints, cards: negMap(t.askCards) });
+            if (!b) {
+                await adjustUser(t.from, { points: t.givePoints, cards: t.giveCards });       // geri al
+                const m = 'İstenen kart/puan sende yok, takas olmadı.';
+                socketsOf(t.from).forEach(s => s.emit('trade_result', { id: t.id, status: 'failed', message: t.to + ' teklifi kabul etti ama istenenler onda yok.' }));
+                return reply({ success: false, message: m });
+            }
+            await adjustUser(t.from, { points: t.askPoints, cards: t.askCards });
+            await adjustUser(t.to, { points: t.givePoints, cards: t.giveCards });
+            socketsOf(t.from).concat(socketsOf(t.to)).forEach(s => s.emit('trade_result', { id: t.id, status: 'done', message: 'Takas tamamlandı! 🤝 (' + t.from + ' ↔ ' + t.to + ')' }));
+            await pushCards(t.from); await pushCards(t.to); broadcastActiveUsers();
+            reply({ success: true, status: 'done' });
+        } catch (e) { console.error('trade_respond:', e); reply({ success: false, message: 'Sunucu hatası.' }); }
+    }));
+
+    // ===================== 👥 ÖZEL GRUPLAR + DAVET LİNKİ =====================
+    const isOwnerOrAdmin = (roomId) => { const m = groupMeta[roomId]; return !!(socket.username && (groupSettings.admins.includes(socket.username) || (m && m.owner === socket.username))); };
+    socket.on('group_info', (roomId, cb) => {
+        if (typeof cb !== 'function') return;
+        if (!socket.username || typeof roomId !== 'string') return needLogin(cb);
+        const m = groupMeta[roomId];
+        if (!m) return cb({ success: true, isPrivate: false, canManage: groupSettings.admins.includes(socket.username), members: [] });
+        if (!canAccessRoom(socket, roomId)) return cb({ success: false, message: 'Bu gruba erişimin yok.' });
+        const canManage = isOwnerOrAdmin(roomId);
+        cb({ success: true, isPrivate: m.isPrivate, owner: m.owner, members: m.members, canManage: canManage, code: canManage ? m.code : '' });
+    });
+    socket.on('group_add_member', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username || !d) return needLogin(cb);
+        const m = groupMeta[d.roomId];
+        if (!m || !isOwnerOrAdmin(d.roomId)) return reply({ success: false, message: 'Bunun için yetkin yok.' });
+        const name = String(d.name || '').trim();
+        const u = await UserSession.findOne({ username: name });
+        if (!u) return reply({ success: false, message: 'Böyle bir kullanıcı yok.' });
+        if (m.members.includes(name)) return reply({ success: false, message: 'Zaten üye.' });
+        if (m.members.length >= 100) return reply({ success: false, message: 'Grup dolu.' });
+        m.members.push(name);
+        await GroupMeta.updateOne({ roomId: d.roomId }, { $addToSet: { members: name } });
+        await broadcastGroups();
+        socketsOf(name).forEach(s => s.emit('group_added', { roomId: d.roomId, by: socket.username }));
+        reply({ success: true, members: m.members });
+    });
+    socket.on('group_remove_member', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username || !d) return needLogin(cb);
+        const m = groupMeta[d.roomId];
+        if (!m || !isOwnerOrAdmin(d.roomId)) return reply({ success: false, message: 'Bunun için yetkin yok.' });
+        const name = String(d.name || '');
+        if (name === m.owner) return reply({ success: false, message: 'Kurucu çıkarılamaz.' });
+        m.members = m.members.filter(x => x !== name);
+        await GroupMeta.updateOne({ roomId: d.roomId }, { $pull: { members: name } });
+        await broadcastGroups();
+        socketsOf(name).forEach(s => { if (s.currentRoom === d.roomId) s.emit('group_deleted', 'global'); });
+        reply({ success: true, members: m.members });
+    });
+    socket.on('group_leave', async (roomId, cb) => {
+        const m = groupMeta[roomId];
+        if (!socket.username || !m || m.owner === socket.username) return typeof cb === 'function' && cb({ success: false, message: 'Kurucu gruptan ayrılamaz, grubu silebilir.' });
+        m.members = m.members.filter(x => x !== socket.username);
+        await GroupMeta.updateOne({ roomId: roomId }, { $pull: { members: socket.username } });
+        await broadcastGroups();
+        if (typeof cb === 'function') cb({ success: true });
+    });
+    socket.on('group_new_code', async (roomId, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        const m = groupMeta[roomId];
+        if (!socket.username || !m || !isOwnerOrAdmin(roomId)) return reply({ success: false, message: 'Bunun için yetkin yok.' });
+        m.code = require('crypto').randomBytes(6).toString('hex');
+        await GroupMeta.updateOne({ roomId: roomId }, { $set: { code: m.code } });
+        reply({ success: true, code: m.code });
+    });
+    const joinRate = {};
+    socket.on('group_join', async (code, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return needLogin(cb);
+        const now = Date.now();
+        if (now - (joinRate[socket.id] || 0) < 1500) return reply({ success: false, message: 'Biraz yavaş.' });
+        joinRate[socket.id] = now;
+        code = String(code || '').trim();
+        if (!/^[a-f0-9]{6,32}$/.test(code)) return reply({ success: false, message: 'Geçersiz davet linki.' });
+        const roomId = Object.keys(groupMeta).find(r => groupMeta[r].code === code);
+        if (!roomId) return reply({ success: false, message: 'Davet linki geçersiz veya yenilenmiş.' });
+        const m = groupMeta[roomId];
+        const g = await Group.findOne({ roomId: roomId });
+        if (!g) return reply({ success: false, message: 'Bu grup artık yok.' });
+        if (!m.members.includes(socket.username)) {
+            if (m.members.length >= 100) return reply({ success: false, message: 'Grup dolu.' });
+            m.members.push(socket.username);
+            await GroupMeta.updateOne({ roomId: roomId }, { $addToSet: { members: socket.username } });
+            await broadcastGroups();
+        }
+        reply({ success: true, roomId: roomId, name: g.name });
+    });
+
     // ===================== 📞 SESLİ ODA SİNYALLEŞME =====================
     socket.on('voice_join', (roomId, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
         if (!socket.username) return reply({ success: false, message: 'Önce giriş yapmalısın.' });
         if (typeof roomId !== 'string' || !roomId || roomId.length > 80) return reply({ success: false, message: 'Geçersiz oda.' });
+        if (!canAccessRoom(socket, roomId)) return reply({ success: false, message: 'Bu odaya erişimin yok.' });
         if (socket.voiceRoom === roomId) return reply({ success: false, message: 'Zaten bu sesli odadasın.' });
         voiceLeave(socket);
         const members = voiceRooms[roomId] || (voiceRooms[roomId] = new Map());
