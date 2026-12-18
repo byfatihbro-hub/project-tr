@@ -201,6 +201,23 @@
         .vbtn.red { background:#e74c3c; }
         #voiceBtn.live { background:#2ecc71 !important; color:#000; }
         #musicFrameWrap iframe { width:160px; height:90px; border:0; border-radius:8px; }
+        /* 🏪 Kart Pazarı / Takas / Sentez + 👥 Grup linki */
+        #ecoOverlay, #grpOverlay { position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:2100; display:flex; justify-content:center; align-items:center; backdrop-filter:blur(5px); }
+        #ecoOverlay.hidden, #grpOverlay.hidden { display:none; }
+        .eco-tabs { display:flex; gap:6px; margin:10px 0 6px; flex-wrap:wrap; }
+        .eco-tab { flex:1; min-width:70px; padding:7px 6px; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; background:#2b3446; color:#fff; }
+        .eco-tab.on { background:#4facfe; }
+        .eco-row { display:flex; align-items:center; gap:8px; padding:7px; margin-top:6px; border-radius:10px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); font-size:13px; }
+        .eco-row img { width:64px; height:42px; object-fit:cover; border-radius:6px; background:#111; flex-shrink:0; }
+        .eco-row .grow { flex:1; min-width:0; } .eco-row .grow small { display:block; opacity:.7; font-size:11px; }
+        .eco-btn { padding:6px 10px; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; background:#2ecc71; color:#fff; white-space:nowrap; }
+        .eco-btn.red { background:#e74c3c; } .eco-btn.blue { background:#4facfe; } .eco-btn.gray { background:#555; }
+        .eco-in { width:70px; padding:5px; border-radius:6px; border:1px solid #555; background:#111; color:#fff; font-size:12px; }
+        .eco-sel { width:100%; padding:7px; border-radius:8px; border:1px solid #555; background:#111; color:#fff; font-size:13px; margin-top:6px; }
+        .eco-chip { display:inline-flex; gap:4px; align-items:center; padding:3px 8px; margin:3px 3px 0 0; border-radius:12px; background:rgba(79,172,254,.25); font-size:12px; cursor:pointer; }
+        .eco-h { font-weight:bold; margin-top:10px; font-size:13px; color:#ffd27a; }
+        #tradeBanner { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:5000; background:#1d2a44; border:2px solid #4facfe; border-radius:12px; padding:10px 14px; color:#fff; font-size:13px; display:none; box-shadow:0 6px 24px rgba(0,0,0,.6); cursor:pointer; }
+        .stb { position:absolute; top:3px; left:3px; font-size:11px; background:rgba(0,0,0,.65); border-radius:8px; padding:1px 5px; }
 </style>
 </head>
 <body>
@@ -224,6 +241,9 @@
             </div>
             <div class="nav-item" onclick="openModModal()" style="background: rgba(255, 90, 90, 0.2); border-color: #ff5a5a;">
                 <span>🔧 Modifiye Garajı</span>
+            </div>
+            <div class="nav-item" onclick="openEcoModal()" style="background: rgba(255, 140, 60, 0.2); border-color: #ff8c3c;">
+                <span>🏪 Kart Pazarı & Takas</span>
             </div>
             <div class="nav-item" onclick="openMarketModal()" style="background: rgba(180, 120, 255, 0.2); border-color: #b478ff;">
                 <span>🖼️ Arka Plan Marketi</span>
@@ -276,6 +296,7 @@
                         <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.3" style="width: 60px; height: 4px; cursor: pointer;" title="Ses Seviyesi">
                     </div>
                     <button class="action-btn" onclick="openGarageModal()">🎁 <span id="myPointsBadge">0</span> P</button>
+                    <button id="grpBtn" class="action-btn" style="display:none" onclick="window.__grpOpen && window.__grpOpen()" title="Grup üyeleri / davet linki">🔗</button>
                     <button id="voiceBtn" class="action-btn" onclick="window.__voiceToggle && window.__voiceToggle()" title="Sesli oda">📞</button>
                     <button id="notifBtn" class="action-btn" onclick="toggleNotifications()">🔔</button>
                 </div>
@@ -344,6 +365,29 @@
                 <div id="modBody"></div>
             </div>
         </div>
+                <div id="ecoOverlay" class="hidden">
+            <div class="group-info-modal" style="max-width:520px">
+                <button class="close-btn" onclick="window.__ecoClose()">×</button>
+                <h3 style="margin:0">🏪 Kart Pazarı & Takas</h3>
+                <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="ecoPoints">0</b> · <span id="ecoMsg" style="color:#ffc107"></span></div>
+                <div class="eco-tabs">
+                    <button class="eco-tab on" data-t="market">🏪 Pazar</button>
+                    <button class="eco-tab" data-t="sell">💰 Sat</button>
+                    <button class="eco-tab" data-t="synth">⭐ Sentez</button>
+                    <button class="eco-tab" data-t="trade">🔁 Takas</button>
+                </div>
+                <div id="ecoBody"></div>
+            </div>
+        </div>
+        <div id="grpOverlay" class="hidden">
+            <div class="group-info-modal" style="max-width:440px">
+                <button class="close-btn" onclick="window.__grpClose()">×</button>
+                <h3 style="margin:0">👥 Grup Üyeleri & Davet</h3>
+                <div id="grpMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
+                <div id="grpBody"></div>
+            </div>
+        </div>
+        <div id="tradeBanner"></div>
         <div id="garageOverlay" class="hidden">
             <div class="group-info-modal garage-modal">
                 <button class="close-btn" onclick="closeGarageModal()">×</button>
@@ -543,6 +587,7 @@
         let myAvatar = localStorage.getItem('project_tr_avatar') || '';
         let myPoints = 0;
         let myInventory = [];
+        let myStars = {};
         let notificationsEnabled = false;
         let allKnownUsers = new Set();
         let knownProfiles = {}; 
@@ -853,6 +898,7 @@
                     slot = mk('div', 'slot r-' + c.rarity);
                     slot.appendChild(cardFace(c, 'slot'));
                     if (n > 1) slot.appendChild(mk('div', 'cnt', 'x' + n));
+                    if ((myStars[c.id] | 0) > 0) slot.appendChild(mk('div', 'stb', '⭐'.repeat(Math.min(2, myStars[c.id] | 0))));
                     slot.addEventListener('click', () => showLightbox(c, n));
                 } else {
                     slot = mk('div', 'slot locked r-' + c.rarity);
@@ -1095,11 +1141,11 @@
             if (res.inventory) myInventory = res.inventory;
             setPointsUi();
 
-            const card = pickCard();
-            const owned = loadCards();
-            owned[card.id] = (owned[card.id] || 0) + 1;
+            const card = CARD_BY_ID[res.cardId] || pickCard();                 // kartı artık sunucu seçiyor
+            const owned = (window.__cardsSynced && res.cards) ? res.cards : loadCards();
+            if (!(window.__cardsSynced && res.cards)) owned[card.id] = (owned[card.id] || 0) + 1;
             saveCards(owned);
-            const count = owned[card.id], isNew = count === 1;
+            const count = (window.__cardsSynced && res.count) ? res.count : owned[card.id], isNew = count === 1;
 
             stage.className = 'crate-stage r-' + card.rarity;
             reveal.className = 'reveal r-' + card.rarity + (['mythic', 'limited', 'ultra_rare'].includes(card.rarity) ? ' legend' : '');
@@ -1243,6 +1289,7 @@
                             myUsername = savedUser; 
                             myPoints = response.points; 
                             myInventory = response.inventory;
+                            if (window.__onLogin) window.__onLogin(response);
                             try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
                             document.getElementById('myPointsBadge').textContent = myPoints;
                             document.getElementById('currentUserDisplay').textContent = myUsername;
@@ -1267,6 +1314,7 @@
                     myUsername = enteredName; 
                     myPoints = response.points; 
                     myInventory = response.inventory;
+                    if (window.__onLogin) window.__onLogin(response);
                             try { localStorage.setItem('project_tr_mods_v1_' + (myUsername||''), JSON.stringify(response.mods || {})); } catch (e) {}
                     localStorage.setItem('project_tr_username', myUsername); 
                     localStorage.setItem('project_tr_nick_date', Date.now().toString());
@@ -1953,6 +2001,219 @@
         music = { id: st.id, by: st.by || '', offset: st.offset || 0, stopped: false, at: Date.now() };
         renderMusic();
     });
+})();
+</script>
+<script>
+// ===================== 🏪 PAZAR / TAKAS / SENTEZ / 👥 GRUP DAVET (istemci) =====================
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const SITE_SELL = { normal: 5, rare: 10, super_rare: 18, ultra_rare: 30, mythic: 50, limited: 90, blup: 40 };
+    const SYNTH_NEED = 10, SYNTH_MAX = 2;
+    const say = (m) => { const e = $('ecoMsg'); if (e) { e.textContent = m || ''; } };
+    let tab = 'market', market = [], incoming = [], tOffer = { to: '', give: {}, ask: {}, givePts: 0, askPts: 0 };
+    window.__cardsSynced = false;
+
+    function applyCards(cards, stars, points) {
+        if (cards) saveCards(cards);
+        if (stars) { myStars = stars; try { localStorage.setItem('project_tr_stars_v1_' + myUsername, JSON.stringify(stars)); } catch (e) {} }
+        if (typeof points === 'number') { myPoints = points; try { setPointsUi(); } catch (e) {} }
+        try { renderCollection(); } catch (e) {}
+        if (!$('ecoOverlay').classList.contains('hidden')) render();
+    }
+    window.__onLogin = function (res) {
+        myStars = res.stars || {};
+        try { localStorage.setItem('project_tr_stars_v1_' + myUsername, JSON.stringify(myStars)); } catch (e) {}
+        const local = loadCards();
+        if (!res.cardsMigrated && Object.keys(local).length) {
+            socket.emit('cards_migrate', local, (r) => { if (r && r.success) { window.__cardsSynced = true; applyCards(r.cards, r.stars); } });
+        } else { window.__cardsSynced = true; applyCards(res.cards || {}, res.stars); }
+        const code = new URLSearchParams(location.search).get('join');
+        if (code) socket.emit('group_join', code, (r) => {
+            try { history.replaceState(null, '', location.pathname); } catch (e) {}
+            if (r && r.success) { alert('Gruba katıldın: ' + r.name + ' 🎉'); switchRoom(r.roomId, '👥 ' + r.name); } else alert((r && r.message) || 'Davet linki geçersiz.');
+        });
+    };
+    socket.on('cards_update', (d) => applyCards(d.cards, d.stars, d.points));
+    socket.on('market_changed', () => { if (!$('ecoOverlay').classList.contains('hidden') && tab === 'market') loadMarket(); });
+    socket.on('market_sold', (d) => { const c = CARD_BY_ID[d.cardId]; alert('🏪 Kartın satıldı: ' + (c ? c.name : d.cardId) + ' → ' + d.buyer + ' aldı. +' + d.income + ' puan!'); });
+    socket.on('group_added', (d) => { alert('👥 ' + d.by + ' seni bir gruba ekledi! Soldaki gruplar listesine bak.'); });
+    socket.on('trade_incoming', (t) => {
+        if (!incoming.find(x => x.id === t.id)) incoming.push(t);
+        const b = $('tradeBanner'); b.style.display = 'block'; b.textContent = '🔁 ' + t.from + ' sana takas teklif etti — incele';
+        b.onclick = () => { b.style.display = 'none'; open('trade'); };
+        if (!$('ecoOverlay').classList.contains('hidden') && tab === 'trade') render();
+    });
+    socket.on('trade_result', (d) => {
+        incoming = incoming.filter(x => x.id !== d.id); $('tradeBanner').style.display = 'none';
+        say(d.message || ''); if (d.status === 'done' || d.status === 'declined' || d.status === 'failed') alert(d.message || 'Takas sonucu: ' + d.status);
+        if (!$('ecoOverlay').classList.contains('hidden')) render();
+    });
+
+    // ---------- yardımcılar ----------
+    const myCards = () => loadCards();
+    const cname = (id) => (CARD_BY_ID[id] ? CARD_BY_ID[id].name : id);
+    const rlabel = (id) => (CARD_BY_ID[id] ? RARITY[CARD_BY_ID[id].rarity].label : '');
+    const stars = (id) => (myStars && myStars[id]) | 0;
+    function cardRow(id, inner, btns) {
+        const row = document.createElement('div'); row.className = 'eco-row';
+        row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.visibility=\'hidden\'"><div class="grow"><b>' + esc(cname(id)) + '</b>' + (stars(id) ? ' ' + '⭐'.repeat(stars(id)) : '') + '<small>' + esc(rlabel(id)) + inner + '</small></div>';
+        (btns || []).forEach(b => row.appendChild(b)); return row;
+    }
+    function btn(text, cls, fn) { const b = document.createElement('button'); b.className = 'eco-btn ' + (cls || ''); b.textContent = text; b.onclick = fn; return b; }
+    function emit(ev, data, cb) {
+        const t = setTimeout(() => say('Sunucu cevap vermedi, tekrar dene.'), 8000);
+        const done = (r) => { clearTimeout(t); cb && cb(r || { success: false }); };
+        if (data === undefined) socket.emit(ev, done); else socket.emit(ev, data, done);
+    }
+
+    // ---------- sekmeler ----------
+    function render() {
+        $('ecoPoints').textContent = myPoints;
+        document.querySelectorAll('.eco-tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+        const body = $('ecoBody'); body.innerHTML = '';
+        if (tab === 'market') renderMarket(body); else if (tab === 'sell') renderSell(body); else if (tab === 'synth') renderSynth(body); else renderTrade(body);
+    }
+    function loadMarket() { emit('market_list', undefined, (r) => { if (r.success) { market = r.listings; if (tab === 'market') render(); } else say(r.message || 'Pazar yüklenemedi.'); }); }
+    function renderMarket(body) {
+        const info = document.createElement('div'); info.style.cssText = 'font-size:12px;opacity:.75;margin-top:4px'; info.textContent = 'Diğer oyuncuların fazla kartları. Satışta %5 komisyon kesilir. Siteye satmaktan çok daha kazançlı!'; body.appendChild(info);
+        if (!market.length) { const e = document.createElement('div'); e.style.cssText = 'margin-top:14px;opacity:.7;font-size:13px'; e.textContent = 'Pazarda şu an ilan yok. "Sat" sekmesinden ilk ilanı sen ver!'; body.appendChild(e); return; }
+        market.forEach(l => {
+            const mine = l.seller === myUsername;
+            const row = cardRow(l.cardId, ' · satıcı: ' + esc(l.seller) + (myCards()[l.cardId] ? ' · sende ' + myCards()[l.cardId] + ' adet' : ''), [
+                (function () { const s = document.createElement('div'); s.style.cssText = 'font-weight:bold;color:#ffd27a;margin-right:4px'; s.textContent = l.price + ' P'; return s; })(),
+                mine ? btn('İptal', 'red', () => emit('market_cancel', l.id, (r) => { if (r.success) { applyCards(r.cards); say('İlan iptal edildi, kart geri döndü.'); loadMarket(); } else say(r.message); }))
+                     : btn('Al', '', () => { if (!confirm(cname(l.cardId) + ' kartını ' + l.price + ' puana alıyor musun?')) return; emit('market_buy', l.id, (r) => { if (r.success) { applyCards(r.cards, null, r.points); say('Satın alındı! ✅'); loadMarket(); } else { say(r.message); loadMarket(); } }); })
+            ]);
+            body.appendChild(row);
+        });
+    }
+    function renderSell(body) {
+        const own = myCards(); const ids = CARDS.filter(c => (own[c.id] || 0) >= 2).map(c => c.id);
+        const info = document.createElement('div'); info.style.cssText = 'font-size:12px;opacity:.75;margin-top:4px'; info.textContent = 'Sadece fazla kopyaları satabilirsin (her karttan en az 1 sende kalır). Siteye satış düşük fiyatlıdır; pazarda oyunculara satmak çok daha iyi.'; body.appendChild(info);
+        if (!ids.length) { const e = document.createElement('div'); e.style.cssText = 'margin-top:14px;opacity:.7;font-size:13px'; e.textContent = 'Fazla kopyan yok. Aynı karttan 2 tane olunca burada görünür.'; body.appendChild(e); return; }
+        const mine = market.filter(l => l.seller === myUsername);
+        ids.forEach(id => {
+            const n = own[id], price = document.createElement('input'); price.type = 'number'; price.min = 1; price.className = 'eco-in'; price.placeholder = 'fiyat'; if (window.__ecoFocus === id) price.focus();
+            const site = SITE_SELL[CARD_BY_ID[id].rarity];
+            body.appendChild(cardRow(id, ' · sende x' + n, [price,
+                btn('İlan ver', 'blue', () => { const p = parseInt(price.value, 10); if (!(p >= 1)) return say('Bir fiyat yaz.'); emit('market_create', { id: id, price: p }, (r) => { if (r.success) { applyCards(r.cards); say('İlan verildi 🏪'); loadMarket(); } else say(r.message); }); }),
+                btn('Siteye ' + site + 'P', 'gray', () => { if (!confirm('Siteye ' + site + ' puana satılsın mı? (Pazarda çok daha fazlasını alabilirsin)')) return; emit('card_sell_site', { id: id, n: 1 }, (r) => { if (r.success) { applyCards(r.cards, null, r.points); say('+' + r.gained + ' puan'); } else say(r.message); }); })
+            ]));
+        });
+        const mineList = market.filter(l => l.seller === myUsername);
+        if (mineList.length) { const h = document.createElement('div'); h.className = 'eco-h'; h.textContent = 'Açık ilanların (' + mineList.length + ')'; body.appendChild(h);
+            mineList.forEach(l => body.appendChild(cardRow(l.cardId, ' · ' + l.price + ' puan', [btn('İptal', 'red', () => emit('market_cancel', l.id, (r) => { if (r.success) { applyCards(r.cards); loadMarket(); } else say(r.message); }))]))); }
+    }
+    function renderSynth(body) {
+        const info = document.createElement('div'); info.style.cssText = 'font-size:12px;opacity:.75;margin-top:4px'; info.textContent = 'Aynı karttan 10 kopyayı birleştir: o arabanın hızı, tutuşu ve ivmesi +%7 olur (en fazla 2 kez, yani +%14). Oyunlarda senin arabana işler.'; body.appendChild(info);
+        const own = myCards(); const ids = CARDS.filter(c => (own[c.id] || 0) >= 3 || stars(c.id) > 0).map(c => c.id);
+        if (!ids.length) { const e = document.createElement('div'); e.style.cssText = 'margin-top:14px;opacity:.7;font-size:13px'; e.textContent = 'Henüz sentezlenebilecek kartın yok. Bir karttan 10 kopya biriktir!'; body.appendChild(e); return; }
+        ids.sort((a, b) => (own[b] || 0) - (own[a] || 0));
+        ids.forEach(id => {
+            const n = own[id] || 0, s = stars(id), can = n >= SYNTH_NEED && s < SYNTH_MAX;
+            body.appendChild(cardRow(id, ' · ' + n + '/' + SYNTH_NEED + ' kopya · ' + (s >= SYNTH_MAX ? 'MAKS ⭐⭐' : s ? '⭐ ' + s + '/' + SYNTH_MAX : 'yıldız yok'), [
+                btn(s >= SYNTH_MAX ? 'Maks' : 'Sentezle', can ? '' : 'gray', () => { if (!can) return say(s >= SYNTH_MAX ? 'Zaten en üst seviye.' : SYNTH_NEED + ' kopya gerekir.'); if (!confirm(cname(id) + ': ' + SYNTH_NEED + ' kopya harcanıp +%7 güç eklensin mi?')) return; emit('card_synth', id, (r) => { if (r.success) { applyCards(r.cards, r.stars); say('Sentez başarılı! ⭐'); } else say(r.message); }); })
+            ]));
+        });
+    }
+    function chips(box, map, onRemove) {
+        Object.keys(map).forEach(id => { const c = document.createElement('span'); c.className = 'eco-chip'; c.textContent = cname(id) + ' ×' + map[id] + ' ✕'; c.onclick = () => { delete map[id]; onRemove(); }; box.appendChild(c); });
+    }
+    function describe(m, pts) { const parts = Object.keys(m).map(id => cname(id) + ' ×' + m[id]); if (pts) parts.push(pts + ' puan'); return parts.length ? parts.join(', ') : '—'; }
+    function renderTrade(body) {
+        incoming.forEach(t => {
+            const box = document.createElement('div'); box.className = 'eco-row'; box.style.flexDirection = 'column'; box.style.alignItems = 'stretch';
+            box.innerHTML = '<div><b>🔁 ' + esc(t.from) + '</b> sana teklif ediyor:</div><div style="font-size:12px">Sen alırsın: <b>' + esc(describe(t.giveCards, t.givePoints)) + '</b></div><div style="font-size:12px">Sen verirsin: <b>' + esc(describe(t.askCards, t.askPoints)) + '</b></div>';
+            const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+            r.append(btn('Kabul et', '', () => emit('trade_respond', { id: t.id, accept: true }, (x) => { incoming = incoming.filter(i => i.id !== t.id); say(x.success ? 'Takas yapıldı 🤝' : x.message); render(); })),
+                     btn('Reddet', 'red', () => emit('trade_respond', { id: t.id, accept: false }, () => { incoming = incoming.filter(i => i.id !== t.id); render(); })));
+            box.appendChild(r); body.appendChild(box);
+        });
+        const h = document.createElement('div'); h.className = 'eco-h'; h.textContent = 'Yeni takas teklifi'; body.appendChild(h);
+        const sel = document.createElement('select'); sel.className = 'eco-sel';
+        sel.innerHTML = '<option value="">Kimle takas? (çevrimiçi olmalı)</option>' + Array.from(allKnownUsers).filter(u => u !== myUsername && String(u).indexOf('🤖') !== 0).sort().map(u => '<option ' + (tOffer.to === u ? 'selected' : '') + '>' + esc(u) + '</option>').join('');
+        sel.onchange = () => { tOffer.to = sel.value; }; body.appendChild(sel);
+        // verdiklerim
+        const g = document.createElement('div'); g.className = 'eco-h'; g.textContent = 'Vereceklerim'; body.appendChild(g);
+        const own = myCards();
+        const gs = document.createElement('select'); gs.className = 'eco-sel'; gs.innerHTML = '<option value="">+ Kart ekle...</option>' + CARDS.filter(c => own[c.id]).map(c => '<option value="' + c.id + '">' + esc(c.name) + ' (x' + own[c.id] + ')</option>').join('');
+        gs.onchange = () => { if (gs.value) { tOffer.give[gs.value] = Math.min(own[gs.value], (tOffer.give[gs.value] || 0) + 1); render(); } }; body.appendChild(gs);
+        const gc = document.createElement('div'); chips(gc, tOffer.give, render); body.appendChild(gc);
+        const gp = document.createElement('input'); gp.type = 'number'; gp.min = 0; gp.className = 'eco-in'; gp.style.marginTop = '6px'; gp.placeholder = 'puan'; gp.value = tOffer.givePts || ''; gp.oninput = () => { tOffer.givePts = parseInt(gp.value, 10) || 0; }; body.appendChild(gp);
+        // istediklerim
+        const a = document.createElement('div'); a.className = 'eco-h'; a.textContent = 'İstediklerim'; body.appendChild(a);
+        const as = document.createElement('select'); as.className = 'eco-sel'; as.innerHTML = '<option value="">+ Kart ekle...</option>' + CARDS.slice().sort((x, y) => x.name.localeCompare(y.name, 'tr')).map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
+        as.onchange = () => { if (as.value) { tOffer.ask[as.value] = Math.min(20, (tOffer.ask[as.value] || 0) + 1); render(); } }; body.appendChild(as);
+        const ac = document.createElement('div'); chips(ac, tOffer.ask, render); body.appendChild(ac);
+        const ap = document.createElement('input'); ap.type = 'number'; ap.min = 0; ap.className = 'eco-in'; ap.style.marginTop = '6px'; ap.placeholder = 'puan'; ap.value = tOffer.askPts || ''; ap.oninput = () => { tOffer.askPts = parseInt(ap.value, 10) || 0; }; body.appendChild(ap);
+        const send = btn('Teklifi gönder 📨', 'blue', () => {
+            if (!tOffer.to) return say('Önce kimle takas yapacağını seç.');
+            emit('trade_offer', { to: tOffer.to, giveCards: tOffer.give, givePoints: tOffer.givePts, askCards: tOffer.ask, askPoints: tOffer.askPts }, (r) => { if (r.success) { say('Teklif gönderildi, ' + tOffer.to + ' kabul edince takas olur.'); tOffer = { to: '', give: {}, ask: {}, givePts: 0, askPts: 0 }; render(); } else say(r.message); });
+        });
+        send.style.cssText = 'width:100%;margin-top:10px;padding:9px'; body.appendChild(send);
+    }
+    function open(t, focusId) {
+        tab = t || 'market'; window.__ecoFocus = focusId || null;
+        $('ecoOverlay').classList.remove('hidden'); say(''); render(); loadMarket();
+    }
+    window.__ecoOpen = open; window.__ecoClose = () => { $('ecoOverlay').classList.add('hidden'); };
+    document.querySelectorAll('.eco-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; say(''); render(); if (tab === 'market' || tab === 'sell') loadMarket(); }));
+    window.openEcoModal = () => open('market');
+
+    // ---------- kart büyütme: sentez / sat kısayolları ----------
+    const origLB = window.showLightbox;
+    window.showLightbox = function (c, n) {
+        origLB(c, n);
+        const lb = $('gLightbox'), s = stars(c.id);
+        const act = document.createElement('div'); act.style.cssText = 'margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap';
+        act.onclick = (e) => e.stopPropagation();
+        if (s) { const t = document.createElement('div'); t.style.cssText = 'width:100%;text-align:center;font-weight:bold'; t.textContent = '⭐'.repeat(s) + ' +%' + (7 * s) + ' güç'; act.appendChild(t); }
+        if (n >= SYNTH_NEED && s < SYNTH_MAX) act.appendChild(btn('⭐ Sentezle', '', () => { lb.classList.add('hidden'); open('synth'); }));
+        if (n >= 2) act.appendChild(btn('🏪 Sat / Pazara koy', 'blue', () => { lb.classList.add('hidden'); open('sell', c.id); }));
+        if (act.childNodes.length) lb.appendChild(act);
+    };
+
+    // ---------- 👥 grup: üyeler + davet linki ----------
+    const gsay = (m) => { $('grpMsg').textContent = m || ''; };
+    function grpRender(roomId, info) {
+        const b = $('grpBody'); b.innerHTML = '';
+        if (!info.isPrivate) { b.innerHTML = '<div style="margin-top:10px;font-size:13px;opacity:.8">Bu eski bir grup, herkese açık. Üye listesi/davet linki sadece yeni (özel) gruplarda var.</div>'; return; }
+        if (info.canManage) {
+            const link = location.origin + '/?join=' + info.code;
+            const l = document.createElement('div'); l.className = 'eco-h'; l.textContent = 'Davet linki'; b.appendChild(l);
+            const inp = document.createElement('input'); inp.className = 'eco-sel'; inp.readOnly = true; inp.value = link; inp.onclick = () => inp.select(); b.appendChild(inp);
+            const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+            r.append(btn('📋 Kopyala', 'blue', () => { try { navigator.clipboard.writeText(link); gsay('Link kopyalandı!'); } catch (e) { inp.select(); document.execCommand('copy'); gsay('Link kopyalandı!'); } }),
+                     btn('🔄 Linki yenile', 'gray', () => { if (!confirm('Eski link çalışmaz olacak. Yenilensin mi?')) return; emit('group_new_code', roomId, (x) => { if (x.success) { info.code = x.code; grpRender(roomId, info); gsay('Yeni link hazır.'); } else gsay(x.message); }); }));
+            b.appendChild(r);
+            const a = document.createElement('div'); a.className = 'eco-h'; a.textContent = 'Üye ekle'; b.appendChild(a);
+            const add = document.createElement('div'); add.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+            const nm = document.createElement('input'); nm.className = 'eco-sel'; nm.style.marginTop = '0'; nm.placeholder = 'Kullanıcı adı'; nm.setAttribute('list', 'grpUsers');
+            const dl = document.createElement('datalist'); dl.id = 'grpUsers'; dl.innerHTML = Array.from(allKnownUsers).filter(u => String(u).indexOf('🤖') !== 0).map(u => '<option value="' + esc(u) + '">').join('');
+            add.append(nm, dl, btn('Ekle', '', () => emit('group_add_member', { roomId: roomId, name: nm.value.trim() }, (x) => { if (x.success) { info.members = x.members; grpRender(roomId, info); gsay('Eklendi ✅'); } else gsay(x.message); })));
+            b.appendChild(add);
+        } else { const t = document.createElement('div'); t.style.cssText = 'margin-top:8px;font-size:12px;opacity:.75'; t.textContent = 'Davet linkini sadece grubu kuran ve yöneticiler görür.'; b.appendChild(t); }
+        const m = document.createElement('div'); m.className = 'eco-h'; m.textContent = 'Üyeler (' + info.members.length + ')'; b.appendChild(m);
+        info.members.forEach(u => {
+            const row = document.createElement('div'); row.className = 'eco-row';
+            row.innerHTML = '<div class="grow"><b>' + esc(u) + '</b>' + (u === info.owner ? ' 👑<small>kurucu</small>' : '') + '</div>';
+            if (info.canManage && u !== info.owner) row.appendChild(btn('Çıkar', 'red', () => { if (!confirm(u + ' gruptan çıkarılsın mı?')) return; emit('group_remove_member', { roomId: roomId, name: u }, (x) => { if (x.success) { info.members = x.members; grpRender(roomId, info); } else gsay(x.message); }); }));
+            b.appendChild(row);
+        });
+        if (info.owner !== myUsername) { const lv = btn('Gruptan ayrıl', 'red', () => { if (!confirm('Gruptan ayrılmak istiyor musun?')) return; emit('group_leave', roomId, (x) => { if (x.success) { window.__grpClose(); switchRoom('global', '🌐 Project TR'); } else gsay(x.message); }); }); lv.style.cssText = 'width:100%;margin-top:12px;padding:9px'; b.appendChild(lv); }
+    }
+    window.__grpOpen = function () {
+        if (String(currentRoom).indexOf('group-') !== 0) return;
+        $('grpOverlay').classList.remove('hidden'); gsay(''); $('grpBody').innerHTML = 'Yükleniyor...';
+        const room = currentRoom;
+        emit('group_info', room, (r) => { if (r.success) grpRender(room, r); else gsay(r.message); });
+    };
+    window.__grpClose = () => { $('grpOverlay').classList.add('hidden'); };
+    function updateGrpBtn() { const b = $('grpBtn'); if (b) b.style.display = String(currentRoom).indexOf('group-') === 0 ? '' : 'none'; }
+    const prevSwitch = window.switchRoom;
+    if (typeof prevSwitch === 'function') { window.switchRoom = function () { const r = prevSwitch.apply(this, arguments); updateGrpBtn(); return r; }; }
+    updateGrpBtn();
 })();
 </script>
 </body>
