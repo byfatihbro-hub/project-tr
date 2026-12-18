@@ -15,7 +15,7 @@
       "maxCurve": 7.4,
       "hairpins": 6,
       "len": 3400,
-      "reward": 35,
+      "reward": 24,
       "minTime": 45
     },
     {
@@ -28,7 +28,7 @@
       "maxCurve": 7.4,
       "hairpins": 6,
       "len": 3400,
-      "reward": 40,
+      "reward": 26,
       "minTime": 46,
       "boss": true
     },
@@ -42,7 +42,7 @@
       "maxCurve": 7.8,
       "hairpins": 7,
       "len": 3600,
-      "reward": 45,
+      "reward": 28,
       "minTime": 48
     },
     {
@@ -55,7 +55,7 @@
       "maxCurve": 7.8,
       "hairpins": 7,
       "len": 3600,
-      "reward": 70,
+      "reward": 32,
       "minTime": 50,
       "boss": true
     },
@@ -69,7 +69,7 @@
       "maxCurve": 8.0,
       "hairpins": 8,
       "len": 3800,
-      "reward": 80,
+      "reward": 36,
       "minTime": 52
     },
     {
@@ -82,7 +82,7 @@
       "maxCurve": 8.0,
       "hairpins": 8,
       "len": 3800,
-      "reward": 90,
+      "reward": 42,
       "minTime": 54,
       "boss": true
     },
@@ -96,7 +96,7 @@
       "maxCurve": 8.1,
       "hairpins": 8,
       "len": 3900,
-      "reward": 150,
+      "reward": 34,
       "minTime": 54
     },
     {
@@ -110,7 +110,7 @@
       "hairpins": 8,
       "len": 3900,
       "reward": 38,
-      "minTime": 225,
+      "minTime": 54,
       "boss": true
     },
     {
@@ -123,11 +123,11 @@
       "maxCurve": 8.3,
       "hairpins": 9,
       "len": 4100,
-      "reward": 295,
+      "reward": 42,
       "minTime": 55
     },
     {
-      "name": "Kutup Hattı • FİNAL BOSS",
+      "name": "Kutup Hattı • BOSS",
       "driver": "Kutup Kaan",
       "rival": "megane4_rs",
       "skill": 0.85,
@@ -136,9 +136,84 @@
       "maxCurve": 8.3,
       "hairpins": 9,
       "len": 4100,
-      "reward": 500,
+      "reward": 50,
       "minTime": 55,
       "boss": true
+    },
+    {
+      "name": "Aurora Zirvesi • BOSS",
+      "driver": "Nehir",
+      "rival": "lamborghini_huracan",
+      "skill": 0.93,
+      "pace": 1.0,
+      "seed": 311,
+      "maxCurve": 8.5,
+      "hairpins": 10,
+      "len": 4400,
+      "reward": 60,
+      "minTime": 60,
+      "boss": true,
+      "hard": 1.5
+    },
+    {
+      "name": "Gece Yarısı Rampası • BOSS",
+      "driver": "Kuzgun",
+      "rival": "ferrari_f40",
+      "skill": 0.93,
+      "pace": 1.0,
+      "seed": 353,
+      "maxCurve": 8.6,
+      "hairpins": 10,
+      "len": 4500,
+      "reward": 64,
+      "minTime": 61,
+      "boss": true,
+      "hard": 1.5
+    },
+    {
+      "name": "Kar Fırtınası Kalesi • BOSS",
+      "driver": "Demir Reis",
+      "rival": "gma_t50",
+      "skill": 0.94,
+      "pace": 1.0,
+      "seed": 397,
+      "maxCurve": 8.7,
+      "hairpins": 11,
+      "len": 4600,
+      "reward": 68,
+      "minTime": 62,
+      "boss": true,
+      "hard": 1.5
+    },
+    {
+      "name": "Donmuş Şelale • BOSS",
+      "driver": "Doktor Buz",
+      "rival": "koenigsegg_agera_r",
+      "skill": 0.95,
+      "pace": 1.0,
+      "seed": 443,
+      "maxCurve": 8.8,
+      "hairpins": 11,
+      "len": 4700,
+      "reward": 74,
+      "minTime": 63,
+      "boss": true,
+      "hard": 1.5
+    },
+    {
+      "name": "Sonsuz Kış • FİNAL BOSS",
+      "driver": "Boran",
+      "rival": "koenigsegg_jesko",
+      "skill": 0.96,
+      "pace": 1.0,
+      "seed": 499,
+      "maxCurve": 9.0,
+      "hairpins": 12,
+      "len": 4900,
+      "reward": 90,
+      "minTime": 65,
+      "boss": true,
+      "hard": 1.5
     }
   ]
 }
