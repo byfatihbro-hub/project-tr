@@ -2250,9 +2250,14 @@
 (function(){
   let board='touge';
   function fmt(t){ const m=Math.floor(t/60), s=(t-m*60); return m+':'+(s<10?'0':'')+s.toFixed(2); }
-  function fill(){ const n=board==='touge'?10:9, sel=document.getElementById('lbS'), keep=sel.value; sel.innerHTML='';
-    for(let i=0;i<n;i++){ const o=document.createElement('option'); o.value=i; o.textContent=(board==='touge'?'Pist ':'Aşama ')+(i+1); sel.appendChild(o); }
-    if(keep!==''&&+keep<n) sel.value=keep; }
+  var TG=['Uludağ Gecesi • Murat','Kartalkaya • Selin','Palandöken • Barış','Ilgaz Geçidi • Kaan','Kaz Dağları • Efe','Zigana BOSS • Cem','Sümela Virajları • Elif','Erciyes Serpantini • Ozan','Nemrut Geçidi • Derya','Kaçkar BOSS • Kaçkar Cem'];
+  var TE=['Fırtına Virajı • Tur 1','Fırtına Virajı • BOSS','Buzul Geçidi • Tur 1','Buzul Geçidi • BOSS','Zirve Hattı • Tur 1','Zirve Hattı • BOSS','Kristal Vadi • Tur 1','Kristal Vadi • BOSS','Kutup Hattı • Tur 1','Kutup Hattı • BOSS','Aurora Zirvesi • BOSS','Gece Yarısı Rampası • BOSS','Kar Fırtınası Kalesi • BOSS','Donmuş Şelale • BOSS','Sonsuz Kış • FİNAL BOSS'];
+  var KG=['Kaynaşlı Rampası • Murat','Sarıdere Virajları • Selin','Karanlıkdere • Barış','Abant Sisi • Kaan','Bolu Dağı Touge • Cem','Yedigöller Serpantini','Aladağ Gecesi','Mudurnu Sisi','Köroğlu Zirvesi Touge'];
+  function fill(){ var sel=document.getElementById('lbS'), keep=sel.value; sel.innerHTML='';
+    function add(v,t){ var o=document.createElement('option'); o.value=v; o.textContent=t; sel.appendChild(o); }
+    if(board==='touge'){ TG.forEach(function(n,i){ add(i,(i+1)+'. '+n); }); TE.forEach(function(n,i){ add(10+i,'❄️ Etkinlik: '+n); }); }
+    else KG.forEach(function(n,i){ add(i,(i+1)+'. '+n); });
+    if(keep!==''&&sel.querySelector('option[value="'+keep+'"]')) sel.value=keep; }
   window.lbSet=function(b){ board=b; document.getElementById('lbT').classList.toggle('on',b==='touge'); document.getElementById('lbK').classList.toggle('on',b==='kus'); fill(); lbLoad(); };
   window.lbLoad=function(){
     const list=document.getElementById('lbList'), info=document.getElementById('lbInfo'); list.innerHTML='<div style="opacity:.7;padding:8px">Yükleniyor...</div>'; info.textContent='';
