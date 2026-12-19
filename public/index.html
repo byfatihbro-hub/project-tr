@@ -242,6 +242,8 @@
             <div class="nav-item" onclick="openModModal()" style="background: rgba(255, 90, 90, 0.2); border-color: #ff5a5a;">
                 <span>🔧 Modifiye Garajı</span>
             </div>
+            <div class="nav-item" onclick="openExModal()" style="background: rgba(255, 170, 40, 0.2); border-color: #ffaa28;"><span>🔊 Egzoz Dükkânı</span></div>
+            <div class="nav-item" onclick="openPwModal()" style="background: rgba(120, 220, 255, 0.15); border-color: #78dcff;"><span>🔐 Şifre</span></div>
             <div class="nav-item" onclick="openEcoModal()" style="background: rgba(255, 140, 60, 0.2); border-color: #ff8c3c;">
                 <span>🏪 Kart Pazarı & Takas</span>
             </div>
@@ -251,6 +253,7 @@
                         <div class="nav-item" onclick="location.href='/gunluk.html'" style="background: rgba(60, 220, 140, 0.18); border-color: #3cdc8c;">
                 <span>🎁 Günlük Ödül</span>
             </div>
+            <div class="nav-item" onclick="openLbModal()" style="background: rgba(255, 215, 0, 0.15); border-color: #ffd54a;"><span>🏆 Haftalık Sıralama</span></div>
             <div class="nav-item" onclick="location.href='/kusbakisi.html'" style="background: rgba(255, 150, 60, 0.2); border-color: #ff9a3c;"><span>🏔️ Kuşbakışı Touge</span></div>
   <div class="nav-item" onclick="location.href='/touge.html'" style="background: rgba(80, 170, 255, 0.2); border-color: #50aaff;">
                 <span>❄️ Kış Touge (Yarış)</span>
@@ -276,6 +279,8 @@
             <h2>🚗 Project TR // Nickname</h2>
             <p style="font-size: 13px; margin: 0; color: rgba(255,255,255,0.9);">Bu cihaz için adını belirle (2 hafta değiştiremezsin):</p>
             <input id="nicknameInput" type="text" placeholder="Kullanıcı adın..." autocomplete="off" />
+            <input id="nickPassInput" type="password" placeholder="Şifre (yeni hesapsa istediğin şifreyi yaz)" autocomplete="current-password" />
+            <p style="font-size:11px;margin:0;opacity:.85">Başka cihazdan (PC) girmek için aynı kullanıcı adı + şifreyi yaz. Yeni isim yazarsan yeni hesap açılır.</p>
             <button class="aero-btn" onclick="setNickname()">Sisteme Gir</button>
             <p id="nickErrorMsg" style="color: #ffdddd; display: none; margin: 0; font-size: 14px;"></p>
         </div>
@@ -399,7 +404,7 @@
                     <div class="beam"></div>
                     <div class="crate" id="crate">
                         <div class="crate-lid">PROJECT TR</div>
-                        <div class="crate-body"><div class="crate-label">JDM<small>SANDIK</small></div></div>
+                        <div class="crate-body"><div class="crate-label" id="crateLabel">TR<small>SANDIK</small></div></div>
                     </div>
                     <div class="reveal" id="reveal">
                         <div class="reveal-badge" id="revealBadge"></div>
@@ -412,6 +417,7 @@
                 </div>
                 <div class="g-result" id="gResult"></div>
                 <div class="g-actions">
+                    <div id="crateTiers" style="display:flex;gap:5px;justify-content:center;margin:6px 0"></div>
                     <button class="aero-btn open-btn" id="gOpenBtn" onclick="openMysteryBox()">🎁 Sandığı Aç (50 Puan)</button>
                     <button class="g-skip hidden" id="gSkipBtn" onclick="skipCrateAnim()">⏭ Atla</button>
                 </div>
@@ -706,7 +712,7 @@
         function closeGroupInfo() { document.getElementById('groupInfoOverlay').classList.add('hidden'); document.getElementById('newIconUrl').value = ''; }
         
         // 🚗 GARAJ & SANDIK (KUTU) SİSTEMİ
-        const BOX_PRICE = 50;
+        let BOX_PRICE = 50;
         // Her kartın KENDİ çıkma ağırlığı: sayı küçüldükçe kart nadirleşir
         const RARITY = {
             normal:     { label: 'Normal',     weight: 9,   order: 1 },
@@ -1023,9 +1029,13 @@
 
         // ===== 🔧 MODİFİYE GARAJI =====
         const MOD_UI = {
-            engine: { name: '🏎️ Motor',  fx: ['+%3 tepe hız', '+%6 tepe hız', '+%9 tepe hız'] },
-            tires:  { name: '🛞 Lastik', fx: ['+%4 yol tutuş', '+%8 yol tutuş', '+%12 yol tutuş'] },
-            turbo:  { name: '💨 Turbo',  fx: ['%6 hızlı çıkış', '%12 hızlı çıkış', '%18 hızlı çıkış'] }
+            engine:     { name: '🏎️ Motor',      fx: ['+%3 tepe hız (dereceli eksantrik)', '+%6 tepe hız (forge piston)', '+%9 tepe hız (blok revizyonu)'] },
+            tires:      { name: '🛞 Lastik',     fx: ['+%4 yol tutuş', '+%8 yol tutuş', '+%12 yol tutuş'] },
+            turbo:      { name: '💨 Turbo',      fx: ['%6 hızlı çıkış', '%12 hızlı çıkış', '%18 hızlı çıkış'] },
+            ecu:        { name: '🧠 Beyin (ECU)', fx: ['+%2 hız, %2 hızlı çıkış', '+%4 hız, %4 hızlı çıkış', '+%6 hız, %6 hızlı çıkış'] },
+            suspension: { name: '🔩 Süspansiyon', fx: ['+%3 yol tutuş', '+%6 yol tutuş', '+%9 yol tutuş'] },
+            weight:     { name: '🪶 Hafifletme',  fx: ['%3 hızlı çıkış, +%1 tutuş', '%6 hızlı çıkış, +%2 tutuş', '%9 hızlı çıkış, +%3 tutuş'] },
+            gearbox:    { name: '⚙️ Şanzıman',    fx: ['%3 hızlı çıkış, +%1 hız', '%6 hızlı çıkış, +%2 hız', '%9 hızlı çıkış, +%3 hız'] }
         };
         let modState = { mods: {}, parts: null }, modSel = null;
         function openModModal() {
@@ -1050,9 +1060,9 @@
             if (!modSel || !ids.includes(modSel)) modSel = null;
             ids.forEach(id => {
                 const c = CARD_BY_ID[id]; const m = modState.mods[id] || {};
-                const tot = (m.engine || 0) + (m.tires || 0) + (m.turbo || 0);
+                const tot = Object.keys(MOD_UI).reduce((s, p) => s + (m[p] || 0), 0);
                 const row = document.createElement('div'); row.className = 'mod-car';
-                row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/9</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
+                row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.7">Mod seviyesi: ' + tot + '/21</div></div><span>' + (modSel === id ? '▲' : '▼') + '</span>';
                 row.onclick = () => { modSel = (modSel === id ? null : id); modRender(); };
                 body.appendChild(row);
                 if (modSel === id) {
@@ -1078,7 +1088,7 @@
                 if (r && r.success) {
                     myPoints = r.points; setPointsUi(); modState.mods = r.mods || modState.mods;
                     try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(modState.mods)); } catch (e) {}
-                    msg.textContent = 'Parça takıldı ✅'; modRender();
+                    msg.textContent = '✅ ' + (r.note || 'Parça takıldı.'); modRender();
                 } else msg.textContent = (r && r.message) || 'Olmadı.';
             });
         }
@@ -1105,7 +1115,7 @@
         function payForBox() {
             return new Promise(resolve => {
                 const timer = setTimeout(() => resolve({ success: false, message: 'Sunucu cevap vermedi, tekrar dene.' }), 10000);
-                socket.emit('open_box', BOX_PRICE, (res) => { clearTimeout(timer); resolve(res || { success: false, message: 'Bir hata oldu.' }); });
+                socket.emit('open_box', { tier: BOX_PRICE }, (res) => { clearTimeout(timer); resolve(res || { success: false, message: 'Bir hata oldu.' }); });
             });
         }
 
@@ -1284,7 +1294,7 @@
                 
                 const savedUser = localStorage.getItem('project_tr_username');
                 if (savedUser) {
-                    socket.emit('set-username', { username: savedUser, avatar: myAvatar }, (response) => {
+                    socket.emit('set-username', { username: savedUser, avatar: myAvatar, token: (function(){ try { return localStorage.getItem('project_tr_token') || ''; } catch (e) { return ''; } })() }, (response) => {
                         if (response.success) {
                             myUsername = savedUser; 
                             myPoints = response.points; 
@@ -1298,7 +1308,9 @@
                             switchRoom('global', '🌐 Project TR');
                         } else {
                             document.getElementById('nicknameScreen').classList.remove('hidden');
-                            document.getElementById('nicknameInput').focus();
+                            document.getElementById('nicknameInput').value = savedUser;
+                            if (response && response.message) { document.getElementById('nickErrorMsg').textContent = response.message; document.getElementById('nickErrorMsg').style.display = 'block'; }
+                            document.getElementById('nickPassInput').focus();
                         }
                     });
                 } else { document.getElementById('nicknameScreen').classList.remove('hidden'); document.getElementById('nicknameInput').focus(); }
@@ -1309,7 +1321,7 @@
             unlockAudio();
             const enteredName = document.getElementById('nicknameInput').value.trim();
             if (!enteredName) { document.getElementById('nickErrorMsg').textContent = "İsim boş bırakılamaz!"; document.getElementById('nickErrorMsg').style.display = 'block'; return; }
-            socket.emit('set-username', { username: enteredName, avatar: myAvatar }, (response) => {
+            socket.emit('set-username', { username: enteredName, avatar: myAvatar, password: document.getElementById('nickPassInput').value }, (response) => {
                 if (response.success) {
                     myUsername = enteredName; 
                     myPoints = response.points; 
@@ -2214,6 +2226,182 @@
     const prevSwitch = window.switchRoom;
     if (typeof prevSwitch === 'function') { window.switchRoom = function () { const r = prevSwitch.apply(this, arguments); updateGrpBtn(); return r; }; }
     updateGrpBtn();
+})();
+</script>
+
+<style>
+#lbOv{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2150;display:none;align-items:center;justify-content:center}
+#lbOv.on{display:flex}
+#lbBox{background:#12182b;color:#fff;border:1px solid #2c3a66;border-radius:16px;width:min(420px,94vw);max-height:88vh;overflow:auto;padding:14px}
+#lbBox h3{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+#lbBox .lbt{display:flex;gap:6px;margin-bottom:8px}#lbBox .lbt button,#lbBox select{flex:1;padding:8px;border-radius:10px;border:1px solid #3b4c86;background:#1c2644;color:#fff;font-weight:700}
+#lbBox .lbt button.on{background:#3a5bd9}
+.lbr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#1a2340;margin-top:5px;font-size:14px}
+.lbr.me{outline:2px solid #ffd54a}.lbr .k{width:30px;font-weight:900}.lbr .u{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .t{font-weight:800;font-variant-numeric:tabular-nums}
+#lbInfo{font-size:12px;opacity:.75;margin-top:8px}
+</style>
+<div id="lbOv"><div id="lbBox">
+  <h3><span>🏆 Haftalık Sıralama</span><button onclick="closeLbModal()" style="background:none;border:0;color:#fff;font-size:20px">✕</button></h3>
+  <div class="lbt"><button id="lbT" class="on" onclick="lbSet('touge')">❄️ Kış Touge</button><button id="lbK" onclick="lbSet('kus')">🏔️ Kuşbakışı</button></div>
+  <div class="lbt"><select id="lbS" onchange="lbLoad()"></select></div>
+  <div id="lbList"></div><div id="lbInfo"></div>
+</div></div>
+<script>
+(function(){
+  let board='touge';
+  function fmt(t){ const m=Math.floor(t/60), s=(t-m*60); return m+':'+(s<10?'0':'')+s.toFixed(2); }
+  function fill(){ const n=board==='touge'?10:9, sel=document.getElementById('lbS'), keep=sel.value; sel.innerHTML='';
+    for(let i=0;i<n;i++){ const o=document.createElement('option'); o.value=i; o.textContent=(board==='touge'?'Pist ':'Aşama ')+(i+1); sel.appendChild(o); }
+    if(keep!==''&&+keep<n) sel.value=keep; }
+  window.lbSet=function(b){ board=b; document.getElementById('lbT').classList.toggle('on',b==='touge'); document.getElementById('lbK').classList.toggle('on',b==='kus'); fill(); lbLoad(); };
+  window.lbLoad=function(){
+    const list=document.getElementById('lbList'), info=document.getElementById('lbInfo'); list.innerHTML='<div style="opacity:.7;padding:8px">Yükleniyor...</div>'; info.textContent='';
+    socket.emit('lb_get',{board:board,stage:+document.getElementById('lbS').value},function(r){
+      if(!r||!r.success){ list.innerHTML='<div style="padding:8px">Sıralama açılamadı.</div>'; return; }
+      list.innerHTML='';
+      if(!r.top.length) list.innerHTML='<div style="padding:10px;opacity:.8">Bu hafta henüz kimse bitirmedi. İlk sen ol! 🏁</div>';
+      const medals=['🥇','🥈','🥉'];
+      r.top.forEach(function(e,i){ const d=document.createElement('div'); d.className='lbr'+(e.user===myUsername?' me':'');
+        d.innerHTML='<span class="k">'+(medals[i]||(i+1))+'</span><span class="u">'+escapeHtml(e.user)+'</span><span class="t">'+fmt(e.time)+'</span>'; list.appendChild(d); });
+      if(r.me && r.me.rank>10){ const d=document.createElement('div'); d.className='lbr me'; d.innerHTML='<span class="k">'+r.me.rank+'</span><span class="u">'+escapeHtml(myUsername)+' (sen)</span><span class="t">'+fmt(r.me.time)+'</span>'; list.appendChild(d); }
+      const h=Math.floor(r.resetMs/3600000), dd=Math.floor(h/24);
+      info.textContent='Sıralama pazartesi 00:00\'da sıfırlanır (kalan: '+(dd>0?dd+' gün ':'')+(h%24)+' saat). Süre yarış başlangıcından bitişe kadar sunucuda ölçülür; en iyi sürün sayılır.';
+    });
+  };
+  window.openLbModal=function(){ document.getElementById('lbOv').classList.add('on'); fill(); lbLoad(); };
+  window.closeLbModal=function(){ document.getElementById('lbOv').classList.remove('on'); };
+})();
+</script>
+
+<style>
+.tbtn{flex:1;padding:6px 2px;border-radius:9px;border:1px solid #3b4c86;background:#1c2644;color:#fff;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer}
+.tbtn.on{background:#3a5bd9;border-color:#8fb0ff}.tbtn small{display:block;font-weight:500;opacity:.8}
+#exOv,#pwOv{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2160;display:none;align-items:center;justify-content:center}
+#exOv.on,#pwOv.on{display:flex}
+.pbox{background:#12182b;color:#fff;border:1px solid #2c3a66;border-radius:16px;width:min(440px,94vw);max-height:88vh;overflow:auto;padding:14px}
+.pbox h3{margin:0 0 6px;display:flex;justify-content:space-between}.pbox input{width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #3b4c86;background:#1c2644;color:#fff}
+.pbox .pb{margin-top:10px;width:100%;padding:11px;border-radius:10px;border:0;background:#3a5bd9;color:#fff;font-weight:800}
+.exr{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#1a2340;margin-top:6px;cursor:pointer}.exr img{width:54px;height:36px;object-fit:contain}
+.exo{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;margin:4px 0 4px 10px;border-radius:9px;background:#222d52;font-size:13px}
+.exo button{padding:6px 10px;border-radius:8px;border:0;background:#ffaa28;color:#111;font-weight:800}.exo button:disabled{background:#555;color:#bbb}
+</style>
+<div id="exOv"><div class="pbox">
+  <h3><span>🔊 Egzoz Dükkânı</span><button onclick="closeExModal()" style="background:none;border:0;color:#fff;font-size:20px">✕</button></h3>
+  <div style="font-size:12px;opacity:.8">Puanın: <b id="exPts">0</b> · Egzoz sadece satın aldığın arabaya takılır. Yenisini alırsan eskisinin yerine geçer. Hızlanma ve tepe hız artar, motor sesi ve patlama alevi değişir.</div>
+  <div id="exMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div><div id="exBody"></div>
+</div></div>
+<div id="pwOv"><div class="pbox">
+  <h3><span id="pwTitle">🔐 Şifre</span><button onclick="closePwModal()" style="background:none;border:0;color:#fff;font-size:20px">✕</button></h3>
+  <div id="pwInfo" style="font-size:12px;opacity:.85"></div>
+  <input id="pwOld" type="password" placeholder="Eski şifre" autocomplete="current-password">
+  <input id="pwNew" type="password" placeholder="Yeni şifre (en az 4 karakter)" autocomplete="new-password">
+  <button class="pb" onclick="savePw()">Kaydet</button>
+  <div id="pwMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:6px"></div>
+</div></div>
+<script>
+(function(){
+  // ===== token + şifre =====
+  var hasPass = true;
+  var prevLogin = window.__onLogin;
+  window.__onLogin = function(r){
+    try { if (prevLogin) prevLogin(r); } catch (e) {}
+    try { if (r && r.token) localStorage.setItem('project_tr_token', r.token); } catch (e) {}
+    hasPass = !(r && r.needSetPassword);
+    if (r && r.needSetPassword) setTimeout(function(){ openPwModal(true); }, 1500);
+  };
+  window.openPwModal = function(nag){
+    document.getElementById('pwTitle').textContent = hasPass ? '🔐 Şifreyi değiştir' : '🔐 Hesabına şifre koy';
+    document.getElementById('pwInfo').textContent = hasPass ? 'Eski şifreni ve yeni şifreni yaz.' : (nag ? 'Kanka, şifresiz hesaba herkes senin adınla girebilir. Şifre koyunca PC\'den de girebilirsin. Verilerin silinmez.' : 'Şifre koyarsan başka cihazdan da girebilirsin.');
+    document.getElementById('pwOld').style.display = hasPass ? '' : 'none';
+    document.getElementById('pwOld').value = ''; document.getElementById('pwNew').value = ''; document.getElementById('pwMsg').textContent = '';
+    document.getElementById('pwOv').classList.add('on');
+  };
+  window.closePwModal = function(){ document.getElementById('pwOv').classList.remove('on'); };
+  window.savePw = function(){
+    var np = document.getElementById('pwNew').value, op = document.getElementById('pwOld').value, msg = document.getElementById('pwMsg');
+    if (np.length < 4) { msg.textContent = 'Şifre en az 4 karakter olmalı.'; return; }
+    socket.emit('set_password', { password: np, old: op }, function(r){
+      if (r && r.success) { try { if (r.token) localStorage.setItem('project_tr_token', r.token); } catch (e) {} hasPass = true; msg.textContent = '✅ Şifre kaydedildi. Diğer cihazlarda bu şifreyle girebilirsin.'; setTimeout(closePwModal, 1600); }
+      else msg.textContent = (r && r.message) || 'Olmadı.';
+    });
+  };
+
+  // ===== sandık türleri =====
+  var TIERS = [
+    { p: 50,  n: 'TR Sandığı', lab: 'TR',    w: { normal: 9, rare: 5, super_rare: 3, ultra_rare: 1.8, mythic: .9, limited: .4, blup: 1 } },
+    { p: 100, n: 'Gümüş',      lab: 'GÜMÜŞ', w: { normal: 4, rare: 5, super_rare: 4, ultra_rare: 2.6, mythic: 1.5, limited: .8, blup: 1 } },
+    { p: 200, n: 'Altın',      lab: 'ALTIN', w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: 1.6, blup: 1 } },
+    { p: 500, n: 'Elmas',      lab: 'ELMAS', w: { normal: .3, rare: 1.5, super_rare: 3, ultra_rare: 4, mythic: 4.5, limited: 4, blup: 1 } }
+  ];
+  function tierOf(p){ return TIERS.filter(function(t){ return t.p === p; })[0] || TIERS[0]; }
+  function drawTiers(){
+    var box = document.getElementById('crateTiers'); if (!box) return; box.innerHTML = '';
+    TIERS.forEach(function(t){
+      var b = document.createElement('button'); b.className = 'tbtn' + (t.p === BOX_PRICE ? ' on' : ''); b.innerHTML = t.n + '<small>' + t.p + ' P</small>';
+      b.onclick = function(){
+        if (crateBusy) return; BOX_PRICE = t.p;
+        document.getElementById('gOpenBtn').textContent = '🎁 Sandığı Aç (' + t.p + ' Puan)';
+        var lb = document.getElementById('crateLabel'); if (lb) lb.innerHTML = t.lab + '<small>SANDIK</small>';
+        var ob = document.getElementById('oddsList'); if (ob) ob.innerHTML = '';
+        renderOdds(); drawTiers();
+      };
+      box.appendChild(b);
+    });
+  }
+  window.renderOdds = function(){
+    var box = document.getElementById('oddsList'); if (!box || box.childElementCount) return;
+    var W = tierOf(BOX_PRICE).w, total = 0, groups = {};
+    CARDS.forEach(function(c){ var w = W[c.rarity] || 1; total += w; var g = groups[c.rarity] || (groups[c.rarity] = { n: 0, w: 0 }); g.n++; g.w += w; });
+    Object.keys(groups).sort(function(a, b){ return RARITY[a].order - RARITY[b].order; }).forEach(function(k){
+      var pct = groups[k].w / total * 100, row = mk('div', 'odds-row r-' + k), left = mk('span');
+      left.appendChild(mk('span', 'dot')); left.append(RARITY[k].label + ' (' + groups[k].n + ' kart)');
+      row.append(left, mk('b', null, pct.toFixed(pct < 10 ? 2 : 1) + '%')); box.appendChild(row);
+    });
+    box.appendChild(mk('div', 'g-small', tierOf(BOX_PRICE).n + ': pahalı sandıkta normal kart azalır, nadir kartlar artar. Aynı karttan birden fazla çıkabilir.'));
+  };
+  var og = window.openGarageModal;
+  window.openGarageModal = function(){
+    var lb = document.getElementById('crateLabel'); if (lb) lb.innerHTML = tierOf(BOX_PRICE).lab + '<small>SANDIK</small>';
+    var ob = document.getElementById('oddsList'); if (ob) ob.innerHTML = '';
+    og(); drawTiers();
+  };
+
+  // ===== egzoz dükkânı =====
+  var exState = { mods: {}, cat: [] }, exSel = null;
+  window.openExModal = function(){
+    document.getElementById('exPts').textContent = myPoints; document.getElementById('exMsg').textContent = 'Yükleniyor...'; document.getElementById('exOv').classList.add('on');
+    socket.emit('mods_get', function(r){
+      if (!r || !r.success) { document.getElementById('exMsg').textContent = (r && r.message) || 'Açılamadı.'; return; }
+      document.getElementById('exMsg').textContent = ''; exState = { mods: r.mods || {}, cat: r.exhausts || [] };
+      if (typeof r.points === 'number') { myPoints = r.points; setPointsUi(); }
+      exRender();
+    });
+  };
+  window.closeExModal = function(){ document.getElementById('exOv').classList.remove('on'); };
+  function exRender(){
+    document.getElementById('exPts').textContent = myPoints;
+    var body = document.getElementById('exBody'); body.innerHTML = '';
+    var have = loadCards(), ids = CARDS.filter(function(c){ return have[c.id]; }).map(function(c){ return c.id; });
+    if (!ids.length) { body.innerHTML = '<div style="margin-top:10px;font-size:13px">Henüz arabanın yok kanka. Garajdan sandık aç! 🎁</div>'; return; }
+    ids.forEach(function(id){
+      var c = CARD_BY_ID[id], cur = ((exState.mods[id] || {}).exhaust) | 0, curEx = exState.cat.filter(function(e){ return e.id === cur; })[0];
+      var row = document.createElement('div'); row.className = 'exr';
+      row.innerHTML = '<img src="' + cardImage(id) + '" onerror="this.style.display=\'none\'"><div style="flex:1"><b>' + escapeHtml(c.name) + '</b><div style="font-size:11px;opacity:.75">' + (curEx ? '🔊 ' + escapeHtml(curEx.name) : 'Stok egzoz') + '</div></div>';
+      row.onclick = function(){ exSel = (exSel === id ? null : id); exRender(); };
+      body.appendChild(row);
+      if (exSel === id) exState.cat.forEach(function(e){
+        var d = document.createElement('div'); d.className = 'exo';
+        d.innerHTML = '<div><b>' + escapeHtml(e.name) + '</b><div style="font-size:11px;opacity:.75">' + escapeHtml(e.snd) + '<br>Hızlanma +%' + (e.pw * 100).toFixed(1).replace('.0', '') + (e.top ? ' · Tepe hız +%' + (e.top * 100).toFixed(1).replace('.0', '') : '') + '</div></div>';
+        var b = document.createElement('button'); b.textContent = cur === e.id ? 'Takılı ✓' : e.price + ' P'; b.disabled = cur === e.id;
+        b.onclick = function(ev){ ev.stopPropagation(); socket.emit('exhaust_buy', { car: id, id: e.id }, function(r){
+          var m = document.getElementById('exMsg');
+          if (r && r.success) { myPoints = r.points; setPointsUi(); exState.mods = r.mods || exState.mods; try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(exState.mods)); } catch (er) {} m.textContent = '✅ ' + r.note; exRender(); }
+          else m.textContent = (r && r.message) || 'Olmadı.';
+        }); };
+        d.appendChild(b); body.appendChild(d);
+      });
+    });
+  }
 })();
 </script>
 </body>
