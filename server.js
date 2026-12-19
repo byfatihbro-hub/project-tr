@@ -269,6 +269,7 @@ mongoose.connect(MONGODB_URI)
         console.log('MongoDB Atlas bağlantısı başarılı! 🟢');
         
         await UserSession.updateMany({}, { socketId: 'disconnected' });
+        try { const ms = await BotMemory.find({}).sort({ n: -1 }).limit(4000); ms.forEach(d => { if (d && d.q && d.a) memCache.push({ q: d.q, a: d.a, tk: tokensOf(d.q), n: d.n || 1, bad: d.bad || 0, by: d.by, id: d._id }); }); memDf = null; console.log('Bot hafızası:', memCache.length, 'kayıt'); } catch (e) { console.error('bot hafıza yüklenemedi:', e.message); }
         try { await freezeSweep(); await payWeekly(); } catch (e) { console.error('açılış görevleri:', e.message); }
         setInterval(() => { freezeSweep().catch(() => {}); payWeekly().catch(() => {}); }, 3600000);
 
@@ -484,7 +485,7 @@ async function gameReward(user, n) {
     broadcastActiveUsers();
     return true;
 }
-const BOT_HELP = 'Komutlar: /zar [yüzlü] • /yazıtura • /tahmin 1-10 (+3 puan) • /hızlı sonra /cevap 1|2 (+2 puan) • /sıralama • /puanım • /günlük • /çal YouTubeLinki • /dur • /müzik • /bot mesaj (sohbet botu) • /araştır konu • /yardım. (Oyun puanı günde en fazla ' + GAME_DAILY_REWARDS + ' kez verilir.)';
+const BOT_HELP = 'Komutlar: /zar [yüzlü] • /yazıtura • /tahmin 1-10 (+3 puan) • /hızlı sonra /cevap 1|2 (+2 puan) • /sıralama • /puanım • /günlük • /çal YouTubeLinki • /dur • /müzik • /bot mesaj (sohbet botu) • /araştır konu • /öğret soru = cevap (bota öğret) • /iyi /kötü (bot cevabını puanla) • /yardım. (Oyun puanı günde en fazla ' + GAME_DAILY_REWARDS + ' kez verilir.)';
 
 // 🎵 Müzik botu (YouTube): herkes aynı anda dinler
 const roomMusic = {};     // oda -> { id, by, start }
@@ -500,13 +501,15 @@ async function botCommand(socket, room, text, who) {
     const m = /^\/(\S+)\s*(.*)$/.exec(text.trim());
     if (!m) return;
     const cmd = lc(m[1]), arg = m[2].trim();
-    const known = ['zar', 'yazıtura', 'yazitura', 'tahmin', 'hızlı', 'hizli', 'cevap', 'sıralama', 'siralama', 'puanım', 'puanim', 'günlük', 'gunluk', 'çal', 'cal', 'dur', 'müzik', 'muzik', 'yardım', 'yardim', 'komutlar', 'bot', 'sor', 'araştır', 'arastir', 'araştirma', 'ara'];
+    const known = ['zar', 'yazıtura', 'yazitura', 'tahmin', 'hızlı', 'hizli', 'cevap', 'sıralama', 'siralama', 'puanım', 'puanim', 'günlük', 'gunluk', 'çal', 'cal', 'dur', 'müzik', 'muzik', 'yardım', 'yardim', 'komutlar', 'bot', 'sor', 'araştır', 'arastir', 'araştirma', 'ara', 'öğret', 'ogret', 'iyi', 'kötü', 'kotu'];
     if (!known.includes(cmd)) return;
     const now = Date.now(), rk = lc(who);
     if (cmdRate[rk] && now - cmdRate[rk] < 1500) return;
     cmdRate[rk] = now;
     try {
         if (cmd === 'yardım' || cmd === 'yardim' || cmd === 'komutlar') return botWhisper(socket, BOT.game, BOT_HELP);
+        if (cmd === 'öğret' || cmd === 'ogret') return botTeach(socket, who, arg);
+        if (cmd === 'iyi' || cmd === 'kötü' || cmd === 'kotu') return botRate(socket, room, cmd === 'iyi');
         if (cmd === 'bot' || cmd === 'sor') { if (!arg) return botWhisper(socket, BOT.chat, 'Kullanım: /bot merhaba, nasılsın?'); return aiChat(socket, room, who, arg, false); }
         if (cmd === 'araştır' || cmd === 'arastir' || cmd === 'araştirma' || cmd === 'ara') { if (!arg) return botWhisper(socket, BOT.research, 'Kullanım: /araştır Toyota Supra'); return aiResearch(socket, room, who, arg); }
         if (cmd === 'zar') {
@@ -583,9 +586,9 @@ const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 const LOCAL_FACTS = ['Bugatti Veyron 400 km/s üstüne çıkabilen ilk seri üretim arabalardan biri.', 'Toyota AE86, drift kültürünün efsanesi. Hafif ve arkadan itişli olması yüzünden.', 'Tofaş Şahin ve Doğan, Türkiye yollarının en tanıdık arabalarından.', 'Ford Escort Cosworth\'un koca spoileri sadece görüntü için değil, ralli için indirme kuvveti üretir.', 'Koenigsegg Jesko 480 km/s üstü hedefleyen bir hiper araba.', 'Renault 5 Turbo motoru arkada, orta motorlu bir ralli canavarıdır.', 'Subaru Impreza WRX STI, dört çeker sistemiyle karda ve çamurda çok iyidir.', 'McLaren F1 uzun yıllar dünyanın en hızlı seri üretim arabasıydı.'];
 const LOCAL_TIPS = ['Modifiye Garajı\'nda önce Motor\'u yükseltmek en çok hız verir.', 'Aynı karttan 10 kopya biriktirirsen ⭐ Sentez ile arabanı %7 güçlendirebilirsin.', 'Fazla kartlarını Kart Pazarı\'nda oyunculara sat, siteye satmaktan çok daha kazançlı.', 'Bolu Dağı\'nda serbest gezinti ücretsiz, gaza bas!', 'Virajlarda drift yapıp turbo doldurmayı unutma.', 'Günlük ödülü her gün almayı unutma, 7. gün en büyük ödül!', 'Kış Festivali\'ndeki 💀 işaretli bosslar çok zor, iyi bir araba ve modifiye şart.'];
 const LOCAL_JOKES = ['Arabam neden hiç yorulmaz? Çünkü hep "benzin" veriyoruz ona.', 'Tofaş yokuşta durunca ne der? "Ben burada iyiyim, siz devam edin."', 'Sürücü kursunda hoca: "Fren hangisi?" Öğrenci: "Hocam, benim arabada hiç çalışmıyor ki."', 'Lastik neden hep üzgün? Hayat çok yokuş, çok çukur.', 'Park yeri bulmak gerçek bir yarış: Kazanan hiç yok.'];
-function localReply(who, text) {
+function localReply(who, text, strict) {
     const t = lc(text).replace(/[ıİ]/g, 'i').replace(/[çÇ]/g, 'c').replace(/[şŞ]/g, 's').replace(/[ğĞ]/g, 'g').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u');
-    const has = (...w) => w.some(x => t.indexOf(x) !== -1);
+    const has = (...w) => w.some(x => x.length <= 3 ? new RegExp('(^|[^a-z0-9])' + x + '([^a-z0-9]|$)').test(t) : t.indexOf(x) !== -1);
     const word = (...w) => w.some(x => new RegExp('(^|[^a-z0-9])' + x + '([^a-z0-9]|$)').test(t));
     if (word('sa', 'selam', 'slm', 'merhaba', 'mrb', 'selamlar') || has('selamun aleyk')) return pickOne(['Aleyküm selam ' + who + '! 👋', 'Selam ' + who + '! Hoş geldin 🚗', 'Merhaba ' + who + '! Bugün hangi dağa çıkıyoruz?']);
     if (has('gunaydin')) return 'Günaydın ' + who + '! ☕ Güne bir yarışla başlayalım mı?';
@@ -603,16 +606,114 @@ function localReply(who, text) {
     if (has('hoscakal', 'gule gule', 'bye', 'gorusuruz', 'kib')) return pickOne(['Görüşürüz ' + who + '! 👋', 'Hoşça kal, garaj hep açık 🚗', 'Kendine iyi bak!']);
     if (has('evet', 'tamam', 'olur', 'ok', 'aynen')) return pickOne(['Süper 👍', 'Anlaştık!', 'Aynen öyle.']);
     if (has('hayir', 'yok', 'olmaz')) return pickOne(['Peki, sorun değil.', 'Tamamdır, sen bilirsin.']);
+    if (strict) return null;
     if (text.indexOf('?') !== -1) return pickOne(['Güzel soru ' + who + '! Ben gerçek bir yapay zeka değilim ama araştırmak istersen /araştır konu yaz 🔎', 'Hmm, bunu bilemedim. /araştır ile Vikipedi\'den bakabiliriz 🔎', 'Emin değilim ama /yardım yazarak yapabileceğim şeylere bakabilirsin.']);
     return pickOne(['Hmm, ilginç ' + who + '. 🤔', 'Anlıyorum. Devam et, dinliyorum.', 'Bunu not aldım 📝', 'Harika! Başka ne var? 😄', 'Sence yarın hangi pistte yarışalım?', '/yardım yazarsan yapabileceğim şeyleri görürsün.']);
 }
 const autoChatRate = {};
+// ===================== 🧠 ÖĞRENEN SOHBET BOTU (ücretsiz, anahtarsız) =====================
+// Konuşmalardan (iki kişinin art arda yazdığı mesajlardan) ve /öğret komutundan öğrenir; /iyi /kötü ile puanlanır.
+const BotMemory = mongoose.models.BotMemory || mongoose.model('BotMemory', new mongoose.Schema({ q: String, a: String, by: String, n: { type: Number, default: 1 }, bad: { type: Number, default: 0 }, ts: { type: Date, default: Date.now } }));
+const memCache = [];            // { q, a, tk, n, bad, by, id }
+let memDf = null;               // kelime -> kaç kayıtta geçiyor
+const STOPW = new Set(['bir','bu','su','şu','o','ve','ile','de','da','mi','mu','mı','mü','ki','ya','ama','ne','çok','daha','en','gibi','için','icin','bi','ben','sen','biz','siz','var','yok','mı','mi','be','la','lan','ha','hı','he','ya']);
+const foldTr = (s) => lc(String(s)).replace(/[ıİ]/g, 'i').replace(/[çÇ]/g, 'c').replace(/[şŞ]/g, 's').replace(/[ğĞ]/g, 'g').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u');
+function tokensOf(s) {
+    return foldTr(s).replace(/(.)\1{2,}/g, '$1$1').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !STOPW.has(w)).map(w => w.length > 5 ? w.slice(0, 5) : w);
+}
+function memIdf() {
+    if (memDf) return memDf;
+    memDf = {}; memCache.forEach(m => new Set(m.tk).forEach(w => { memDf[w] = (memDf[w] || 0) + 1; }));
+    return memDf;
+}
+function memFind(text, min, skipId) {
+    const qt = tokensOf(text); if (!qt.length) return null;
+    const df = memIdf(), N = memCache.length + 1, idf = (w) => Math.log(1 + N / (1 + (df[w] || 0)));
+    const qs = new Set(qt); let best = [];
+    for (const m of memCache) {
+        if (m.id === skipId || m.bad > m.n + 1) continue;
+        const ds = new Set(m.tk); let inter = 0, uni = 0;
+        qs.forEach(w => { const x = idf(w); uni += x; if (ds.has(w)) inter += x; });
+        ds.forEach(w => { if (!qs.has(w)) uni += idf(w); });
+        if (!inter) continue;
+        let sc = inter / uni + Math.min(.08, m.n * .01);
+        if (qs.size === 1 && ds.size > 3) sc *= .5;
+        if (sc >= min) best.push({ m, sc });
+    }
+    if (!best.length) return null;
+    best.sort((a, b) => b.sc - a.sc);
+    const top = best.filter(b => b.sc >= best[0].sc - .06).slice(0, 3);
+    return pickOne(top).m;
+}
+function okLearn(t, max) {
+    t = String(t || '').trim();
+    return t.length >= 2 && t.length <= max && !/https?:|www\.|@|\/\w/i.test(t) && !hasBadWord(t);
+}
+function memAdd(q, a, by, n) {
+    if (!okLearn(q, 120) || !okLearn(a, 220)) return false;
+    const tk = tokensOf(q); if (!tk.length) return false;
+    const qn = foldTr(q).trim(), an = a.trim();
+    const ex = memCache.find(m => m.q === qn && m.a === an);
+    if (ex) { ex.n += (n || 1); BotMemory.updateOne({ _id: ex.id }, { $inc: { n: n || 1 } }).catch(() => {}); return true; }
+    const rec = { q: qn, a: an, tk: tk, n: n || 1, bad: 0, by: by, id: null };
+    memCache.push(rec); memDf = null;
+    if (memCache.length > 4000) { memCache.sort((x, y) => (y.n - y.bad) - (x.n - x.bad)); const del = memCache.splice(3600); del.forEach(d => { if (d.id) BotMemory.deleteOne({ _id: d.id }).catch(() => {}); }); }
+    new BotMemory({ q: qn, a: an, by: by, n: rec.n }).save().then(d => { rec.id = d._id; }).catch(() => {});
+    return true;
+}
+const lastGlobalMsg = { user: '', text: '', t: 0 };
+function botLearnFromChat(user, room, text) {      // iki farklı kişinin art arda yazdığı global mesajlardan öğren
+    if (room !== 'global' || !text || text.charAt(0) === '/') return;
+    const now = Date.now();
+    if (lastGlobalMsg.user && lastGlobalMsg.user !== user && now - lastGlobalMsg.t < 25000 && lastGlobalMsg.text.length >= 3) memAdd(lastGlobalMsg.text, text, user, 1);
+    lastGlobalMsg.user = user; lastGlobalMsg.text = text; lastGlobalMsg.t = now;
+}
+const teachRate = {}, lastAnswer = {}, botCtx = {}, hintAt = {};
+function botTeach(socket, who, arg) {
+    const day = trDay(), tr = teachRate[who] && teachRate[who].d === day ? teachRate[who] : (teachRate[who] = { d: day, n: 0 });
+    if (tr.n >= 15) return botWhisper(socket, BOT.chat, 'Bugün çok şey öğrettin 😄 Yarın devam edelim (günde 15 öğretme).');
+    const m = /^(.{2,120}?)\s*(?:=|\|)\s*(.{2,220})$/.exec(arg);
+    if (!m) return botWhisper(socket, BOT.chat, 'Kullanım: /öğret soru = cevap   (örnek: /öğret en hızlı araba hangisi = Koenigsegg Jesko 😎)');
+    if (!memAdd(m[1], m[2], who, 3)) return botWhisper(socket, BOT.chat, 'Bunu öğrenemem (çok kısa/uzun, link, küfür veya komut olamaz).');
+    tr.n++; botWhisper(socket, BOT.chat, 'Öğrendim ✅ Artık "' + m[1].trim().slice(0, 40) + '" gibi şeylere böyle cevap vereceğim.');
+}
+function botRate(socket, room, good) {
+    const la = lastAnswer[room]; if (!la || Date.now() - la.t > 120000) return botWhisper(socket, BOT.chat, 'Puanlayacak yeni bir cevabım yok.');
+    if (la.m) { if (good) la.m.n += 1; else la.m.bad += 1; if (la.m.bad > la.m.n + 2 && la.m.id) { const i = memCache.indexOf(la.m); if (i >= 0) memCache.splice(i, 1); memDf = null; BotMemory.deleteOne({ _id: la.m.id }).catch(() => {}); } else if (la.m.id) BotMemory.updateOne({ _id: la.m.id }, { $set: { n: la.m.n, bad: la.m.bad } }).catch(() => {}); }
+    botWhisper(socket, BOT.chat, good ? 'Sağ ol, bunu aklımda tutacağım 👍' : 'Tamam, bu cevabı bir daha az kullanırım 👎 Doğrusunu /öğret ile öğretebilirsin.');
+}
+async function smartReply(who, text, room, auto) {
+    const raw = String(text).trim();
+    // 1) "A mı yoksa B mi" seçimi
+    const ch = /(.{1,40}?)\s*m[ıiuü]\s+yoksa\s+(.{1,40}?)\s*m[ıiuü]\b/i.exec(raw.replace(/^.*sence\s+/i, ''));
+    if (ch) { const a = ch[1].trim(), b = ch[2].trim(), w = Math.random() < .5 ? a : b, l = w === a ? b : a; return pickOne(['Bence ' + w + '.', w + ' derim ' + who + ', ' + l + ' da fena değil ama.', 'Zor soru... ama ' + w + ' 😎', w + ' kazanır bence.']); }
+    // 2) öğrendiklerimden
+    const mem = memFind(raw, .5); if (mem) { mem.n += 0; lastAnswer[room] = { m: mem, t: Date.now() }; return mem.a; }
+    // 3) bilgi sorusu -> Vikipedi
+    const wk = /^(.{2,60}?)\s+(nedir|kimdir|ne demek|nerede|nerededir|nasıl bir yer)\b/i.exec(raw) || /^(?:kim|nedir|ne)\s+(.{2,60}?)\s*\??$/i.exec(raw.replace(/\s+nedir\s*\??$/i, ''));
+    if (wk && (/\b(nedir|kimdir|ne demek|nerede|nerededir)\b/i.test(raw) || /^kim\s/i.test(raw))) {
+        const topic = wk[1].replace(/^(sence|kanka|ya)\s+/i, '').trim(), w = topic.length > 1 ? await wikiLookup(topic) : null;
+        if (w) { lastAnswer[room] = { m: null, t: Date.now() }; return '📚 ' + w.title + ': ' + w.extract.slice(0, 320) + (w.extract.length > 320 ? '…' : ''); }
+    }
+    // 3b) "...mı/mi?" evet-hayır sorusu (selamlaşma hariç) konu cevabından önce gelir
+    if (/\bm[ıiuü]\b\s*[?!.]*$/i.test(raw) && !/nas[ıi]ls[ıi]n/i.test(raw)) return pickOne(['Bence evet 😄', 'Bence hayır.', 'Hmm, olabilir...', 'Kesin değil ama evet gibi.', 'Pek sanmıyorum.', 'Evet, bence de öyle.']);
+    // 4) hazır niyetler (selam, şaka, ipucu...)
+    const lr = localReply(who, raw, true); if (lr) return lr;
+    // 5) zayıf eşleşme
+    const m2 = memFind(raw, .32); if (m2) { lastAnswer[room] = { m: m2, t: Date.now() }; return m2.a; }
+    // 6) evet/hayır sorusu
+    if (/\bm[ıiuü]\b/i.test(raw)) return pickOne(['Bence evet 😄', 'Bence hayır.', 'Hmm, olabilir...', 'Kesin değil ama evet gibi.', 'Pek sanmıyorum.']);
+    // 7) bilmiyorum, öğret
+    const now = Date.now(), tip = !hintAt[who] || now - hintAt[who] > 300000; hintAt[who] = now;
+    return pickOne(['"' + raw.slice(0, 30) + '" ne demek tam anlayamadım 🤔', 'Bunu bilmiyorum ama öğrenebilirim!', 'Hmm, bunu daha önce konuşmadık.']) + (tip ? ' Bana /öğret soru = cevap yazarak öğretebilirsin.' : '');
+}
 async function aiChat(socket, room, who, text, auto) {
     if (!AI_KEY) {          // anahtar yoksa ücretsiz hazır-cevap modu
         const now = Date.now();
         if (auto && now - (autoChatRate[who] || 0) < 4000) return;
         autoChatRate[who] = now;
-        return botPost(room, BOT.chat, localReply(who, text));
+        const out = await smartReply(who, text, room, auto);
+        return botPost(room, BOT.chat, out);
     }
     const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.chat, lim);
     const mem = chatMem[who] && Date.now() - chatMem[who].t < 30 * 60000 ? chatMem[who] : (chatMem[who] = { t: 0, msgs: [] });
@@ -1092,7 +1193,7 @@ io.on('connection', async (socket) => {
         socket.currentRoom = newRoomId;
 
         try {
-            const roomMessages = await Message.find({ roomId: newRoomId }).sort({ timestamp: 1 }).limit(100);
+            const roomMessages = (await Message.find({ roomId: newRoomId }).sort({ timestamp: -1 }).limit(150)).reverse();   // en yeni 150 mesaj, eskiden yeniye
             socket.emit('room_history', roomMessages);
             socket.emit('music_state', musicState(newRoomId));
         } catch (err) {
@@ -1263,6 +1364,7 @@ io.on('connection', async (socket) => {
             await newMessage.save();
 
             io.to(targetRoom).emit('chat message', newMessage);
+            try { botLearnFromChat(cleanUser, targetRoom, rawText); } catch (e) {}
             if (rawText.charAt(0) === '/') botCommand(socket, targetRoom, rawText, cleanUser);
             else if (targetRoom === 'global' && rawText.length > 1 && onlineHumans() === 1) aiChat(socket, targetRoom, cleanUser, rawText, true);
         } catch (err) {
