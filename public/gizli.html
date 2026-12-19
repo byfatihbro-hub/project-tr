@@ -133,7 +133,7 @@ function start() {
   sock = io();
   sock.on('connect_error', () => stateMsg('Sunucuya bağlanılamadı.'));
   sock.on('connect', () => {
-    sock.emit('set-username', { username: user }, r => {
+    sock.emit('set-username', { username: user, token: (function(){ try { return localStorage.getItem('project_tr_token') || ''; } catch (e) { return ''; } })() }, r => {
       if (!r || !r.success) return stateMsg('Giriş yapılamadı, ana siteden tekrar giriş yap.');
       let answered = false;
       const timer = setTimeout(() => { if (!answered) stateMsg('Sunucu henüz güncellenmemiş (mağaza kapalı).'); }, 5000);

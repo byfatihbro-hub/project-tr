@@ -95,7 +95,7 @@ function load() {
   if (!window.io) { fail('Sunucuya bağlanılamadı.'); return; }
   sock = io();
   sock.on('connect', () => {
-    sock.emit('set-username', { username: user }, r => {
+    sock.emit('set-username', { username: user, token: (function(){ try { return localStorage.getItem('project_tr_token') || ''; } catch (e) { return ''; } })() }, r => {
       if (!r || !r.success) return fail('Giriş yapılamadı, ana siteden tekrar giriş yap.');
       let answered = false;
       setTimeout(() => { if (!answered) fail('Sunucu henüz güncellenmemiş (günlük ödül özelliği kapalı).'); }, 5000);

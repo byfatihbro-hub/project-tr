@@ -208,11 +208,15 @@ const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const wrap = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
 const PX = 4;                       // 1 km/h = 4 piksel/sn
 let MODS = {};
+const EXH_PW = [0,.005,.02,.04,.06,.07], EXH_TOP = [0,0,.01,.02,.03,.035], EXH_SND = [1,1.6,1.25,1.4,1.6,1.9];   // 🔊 egzoz: hızlanma, tepe hız, ses çarpanı
 function carPhys(c, isPlayer) {
   let accelT = clamp((9.0 - 0.0205 * (c.hp / (c.kg/1000))) * (c.ev ? .85 : 1), 3.8, 8) * 0.8, max = Math.min(c.kmh, 300) * PX, grip = c.grip;
   const m = isPlayer ? (MODS[c.id] || {}) : {};            // 🔧 Modifiye: sadece oyuncuya
-  max = Math.min(max * (1 + .03*(m.engine|0)), 300 * PX); grip *= 1 + .04*(m.tires|0); accelT = Math.max(2.4, accelT * (1 - .06*(m.turbo|0)));
-  return { max, accelT, grip };
+  const sb = isPlayer ? 1 + .07*Math.min(2, (STARS[c.id]|0)) : 1;     // ⭐ sentez bonusu: her yıldız +%7
+  const ex = Math.min(5, m.exhaust|0), ec = m.ecu|0, su = m.suspension|0, wt = m.weight|0, gb = m.gearbox|0;
+  max = Math.min(max * (1 + .03*(m.engine|0)) * (1+.02*ec) * (1+.01*gb) * (1+EXH_TOP[ex]) * sb, 300 * PX); grip *= (1 + .04*(m.tires|0)) * (1+.03*su) * (1+.01*wt) * sb;
+  accelT = Math.max(2.4, accelT * (1 - .06*(m.turbo|0)) * (1-.02*ec) * (1-.03*wt) * (1-.03*gb) * (1-EXH_PW[ex]) / sb);
+  return { max, accelT, grip, exh: ex };
 }
 
 /* ======================================================
@@ -231,6 +235,7 @@ const BOLU_PTS = [[205,1240],[250,1180],[320,1125],[400,1090],[440,1060],[445,10
 [438,885],[468,820],[500,790],[540,820],[560,890],[585,940],[625,890],[645,810],[685,772],[722,810],[740,885],[770,940],[805,885],[828,790],
 [850,700],[900,632],[955,612],[1012,650],[1070,740],[1125,830],[1155,895],[1170,955],[1205,935],[1198,870],[1218,790],[1258,725],[1305,715],[1348,740],
 [1392,752],[1420,700],[1425,645],[1455,650],[1492,655],[1480,598],[1445,568],[1470,548],[1520,585],[1565,555],[1625,520],[1700,490],[1765,445],[1815,395]];
+const STORY_K = [[["n", "Kaynaşlı Rampası. Yol yukarıdan bakınca ince bir şerit gibi kıvrılıyor; kırmızı Doğan çizgide hazır."], ["r", "Yine ben, Murat! Bu sefer yarışı kuşbakışı izleyecekler. Dolayısıyla çok şık sürmem lazım, {ad}."], ["r", "Düz bir yol bu, ısınma sayılır. Ama Doğan'ın direksiyonu bugün tatlı, bahse girerim."], ["p", "Bahsi kaybedersen çay ısmarla."], ["r", "Anlaştık! Hadi bakalım."]], [["n", "Sarıdere Virajları. Güneş batarken turuncu ışık art arda S virajlarının üstünde kayıyor."], ["r", "Yukarıdan bakınca ne kadar küçüksün {ad}, dikkatini çekeyim. Ama bence haddini aşmıyorsun."], ["r", "S virajlarının ustası benim. Hepsini burun kıvırarak geçerim, şuna bak."], ["p", "Virajlar bitince burnun nerede olacak, göreceğiz."], ["r", "Hmm. Bu cevabı beğendim. Başlayalım."]], [["n", "Karanlıkdere. Dar kıvrımlar, sadece farların aydınlattığı bir gece. Civic EG6 pistin başında park lambalarını yakıp söndürüyor."], ["r", "Gece sürüşü için ayarlarım hazır: far yüksekliği, kamber, her şey hesaplandı {ad}."], ["r", "Kuşbakışı haritada bu yol bir sinüs eğrisine benziyor. Tepe noktalarını önceden biliyorum."], ["p", "Eğriyi çizmek kolay, sürmek zor."], ["r", "Bunu duyduğuma sevindim. Teorik ve pratik karşı karşıya, başlıyoruz!"]], [["n", "Abant Gölü'nün üstünde yoğun sis. Turuncu Renault 5 Turbo'nun arka lambaları ancak seçiliyor."], ["r", "Sis, yolun gizlediği şeyi sana öğretir {ad}. Görmediğin yerde sezgin konuşur."], ["r", "Ilgaz'da konuştuğumuzu hatırlıyorsundur. Burada da aynı sakinlikle geçeceğim."], ["p", "Ben bu sefer sakin kalmayacağım."], ["r", "Ahh, genç kan... Öyleyse sisi yar, ben arkandayım."]], [["n", "Bolu Dağı. Bir yanda dağ duvarı, diğer yanda bulutlara açılan uçurum. Yolun başında mavi bir Subaru Spec D."], ["r", "Zigana'dan sonra Bolu'ya kadar gelmişsin, {ad}. Bu dağ benim ikinci evim."], ["r", "Bu yolda yirmi iki firkete var. Her biri bir hata bekler. Uçurumun kenarı affetmez."], ["r", "Hızlı olmak yetmez. Soğukkanlı olmayı bilmen lazım."], ["p", "Uçurumdan korkmam, korktuğum tek şey ikinci gelmek."], ["r", "Güzel cevap. Hadi dağ ne diyecek, birlikte görelim."]], [["n", "Yedigöller Serpantini. Dar, nemli bir orman yolu; ağaçların arasından yosun kokusu geliyor. Mavi Clio Williams çalışıyor."], ["r", "Merhaba! Ben Ayşe. Burada her gölün ayrı bir adı var, ama yarışırken hepsini unutuyorum."], ["r", "Kuşbakışı bakılınca yol bir yılan gibi görünüyormuş, hiç izlemedim. Hadi izlemeyelim, sürelim!"], ["p", "Gaza basınca göller de kaçar."], ["r", "Hahaha! Çok iyi! Başlıyoruz {ad}!"]], [["n", "Aladağ Gecesi. Dolunay kayalıkları gümüş gibi parlatıyor. Fiat 131 Abarth, motorunu kükretiyor."], ["r", "Ben Burak. Bu geceyi yıllardır bekledim {ad}: dolunay, boş yol, kuru asfalt. Rüya gibi."], ["r", "Kayalıklara bakan uzun virajlarda en iyi ben giderim. Sen bu geceyi hiç unutmayacaksın."], ["p", "Ben dolunayı seyrederken seni geçerim."], ["r", "Cesur! Dolunay ikimizi de izlesin."]], [["n", "Mudurnu Sisi. Yolun dibi bile görünmüyor. Turuncu Focus ST, sisin içinde sessizce bekliyor."], ["r", "Sis benim dostum {ad}. Yolu görmeden bile nereye döneceğimi bilirim, çünkü bu yolu ezberledim."], ["r", "Ben Zeynep. Mudurnu'nun firketelerine bir ismim kadar aşinayım. Sende o güven var mı?"], ["p", "Henüz yok. Ama yarış bitince olacak."], ["r", "Dürüst biri! Seviyorum. Hadi başlayalım, sis dağılmadan."]]];
 const STORY_KUS = [["n", "Köroğlu Zirvesi. Gece çökerken yol kıvrıla kıvrıla bulutların arasına karışıyor."], ["r", "Yedigöller'den Mudurnu'ya kadar izini sürdüm, {ad}. Sonunda zirvedeyiz."], ["r", "Bu yolu zor yapan viraj sayısı değil. Tek hata, tek şans. Burada kimse ikinci tur atmaz."], ["r", "Buralara kadar gelmen bile bir mucize. Ama yolun sonu burası... SONUN GELDİ, {ad}!"]];
 const STORY_KUS_O = [["r", "Zirve senin, {ad}. Kuşbakışı bile seni takip edemez artık."], ["n", "🏔️ Köroğlu Zirvesi'ni fethettin!"]];
 const STAGES = [
@@ -245,6 +250,7 @@ const STAGES = [
   { name:'Mudurnu Sisi', driver:'Zeynep', rival:'ford_focus_st', skill:0.93, pace:1.0, seed:43, len:46000, maxK:0.0041, hairpins:9, theme:'sis', desc:'Dipte kaybolan yol, sisin içinden sert firketeler.' },
   { boss:true, story:STORY_KUS, outro:STORY_KUS_O, name:'Köroğlu Zirvesi Touge', driver:'Hakan \"Zirve\"', rival:'megane4_rs', skill:0.88, pace:0.95, seed:61, len:48000, maxK:0.0043, hairpins:10, theme:'alaca', desc:'Final: Köroğlu Dağları\'nın zirvesine çıkan, 10 firketeli son boss yolu.' }
 ];
+STAGES.forEach((s, i) => { if (!s.story && STORY_K[i]) s.story = STORY_K[i]; });
 const ROAD_HW = 100, STEP = 24;
 
 /* ======================================================
@@ -257,6 +263,7 @@ let user = ''; try { user = localStorage.getItem('project_tr_username') || ''; }
 const progKey = 'project_tr_kus_v1_' + user;
 let prog = Object.assign({ cleared:0, best:{} }, lsGet(progKey, {}));
 try { MODS = lsGet('project_tr_mods_v1_' + user, {}) || {}; } catch(e) {}
+let STARS = {}; try { STARS = lsGet('project_tr_stars_v1_' + user, {}) || {}; } catch(e) {}
 const owned = {}; (function(){ const raw = lsGet('project_tr_cards_v1_' + user, {}); Object.keys(raw).forEach(id => { if (CAR_BY_ID[id] && raw[id] > 0) owned[id] = raw[id]; }); })();
 
 /* ======================================================
@@ -268,9 +275,11 @@ try {
     sock = io();
     sock.on('connect', () => {
       sockReady = false;
-      sock.emit('set-username', { username: user }, r => {
+      sock.emit('set-username', { username: user, token: (function(){ try { return localStorage.getItem('project_tr_token') || ''; } catch (e) { return ''; } })() }, r => {
         sockReady = !!(r && r.success);
         if (r && r.mods) { MODS = r.mods; try { localStorage.setItem('project_tr_mods_v1_' + user, JSON.stringify(MODS)); } catch(e) {} }
+        if (r && r.stars) { STARS = r.stars; try { localStorage.setItem('project_tr_stars_v1_' + user, JSON.stringify(STARS)); } catch(e) {} }
+        if (r && r.cardsMigrated && r.cards) { try { localStorage.setItem('project_tr_cards_v1_' + user, JSON.stringify(r.cards)); } catch(e) {} }
         if (sockReady && typeof r.kusCleared === 'number') { prog.cleared = r.kusCleared; lsSet(progKey, prog); if (state === 'menu') { selStage = Math.min(selStage, prog.cleared, STAGES.length - 1); renderMenu(); } }
       });
     });
@@ -380,7 +389,7 @@ function nearest(c) {
   return c.off;
 }
 function stepCar(c, dt, inp) {
-  const ph = c.ph, max = ph.max * (c.boost > 0 ? 1.22 : 1);
+  const ph = c.ph, max = ph.max * (c.boost > 0 ? 1.10 : 1);
   // 1) direksiyon: yönü çevir (hız vektörü hemen dönmez -> kayma)
   let fx = Math.cos(c.a), fy = Math.sin(c.a);
   let vf = c.vx*fx + c.vy*fy;
@@ -393,7 +402,7 @@ function stepCar(c, dt, inp) {
   const rx = -fy, ry = fx;
   vf = c.vx*fx + c.vy*fy; let vl = c.vx*rx + c.vy*ry;
   // 2) gaz (otomatik) / fren
-  let acc = ph.max / ph.accelT * Math.max(0, 1 - Math.pow(Math.max(0, vf) / max, 2)) * (c.boost > 0 ? 2.2 : 1) * (c.drift ? .8 : 1);
+  let acc = ph.max / ph.accelT * Math.max(0, 1 - Math.pow(Math.max(0, vf) / max, 2)) * (c.boost > 0 ? 1.8 : 1) * (c.drift ? .8 : 1);
   if (inp.stop) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), ph.max * 1.5 * dt); acc = 0; }
   else if (inp.brake) {                                  // fren, durunca GERİ VİTES
     if (vf > 12) vf -= Math.min(vf, ph.max * 1.5 * dt);
@@ -408,9 +417,15 @@ function stepCar(c, dt, inp) {
   c.slip = Math.abs(vl);
   c.vx = fx*vf + rx*vl; c.vy = fy*vf + ry*vl;
   if (c.boost > 0) c.boost -= dt;
+  if (c.ph.exh && !c.ai) {   // 🔊 egzoz patlaması
+    const br = !!inp.brake && vf > ph.max * .45, bo = c.boost > 0;
+    if ((br && !c._pb) || (bo && !c._pbo) || (br && Math.random() < dt * 3 * c.ph.exh)) { c.pop = .16 + .05 * c.ph.exh; sfx('pop'); }
+    c._pb = br; c._pbo = bo;
+  }
+  if (c.pop > 0) c.pop -= dt;
   // drift şarjı
   if (c.drift) { c.charge = Math.min(1, c.charge + dt * (.35 + c.slip / 900)); }
-  else if (c.chargeWas && c.charge > .3) { c.boost = 1.0 + c.charge * 1.2; c.charge = 0; if (!c.ai) { toast('🔥 TURBO!'); } }
+  else if (c.chargeWas && c.charge > .3) { c.boost = .7 + c.charge * .8; c.charge = 0; if (!c.ai) { toast('🔥 TURBO!'); } }
   else c.charge = Math.max(0, c.charge - dt * .5);
   c.chargeWas = c.drift;
   c.x += c.vx * dt; c.y += c.vy * dt;
@@ -668,6 +683,9 @@ function carShape(c, isMe, T) {
   ctx.fillStyle = '#fff6b0'; ctx.fillRect(21, -12, 4, 6); ctx.fillRect(21, 6, 4, 6);
   ctx.fillStyle = (inpBrakeLight(c)) ? '#ff6070' : '#c81d2c'; ctx.fillRect(-25, -12, 3, 5); ctx.fillRect(-25, 7, 3, 5);
   if (c.boost > 0) { ctx.fillStyle = 'rgba(80,210,255,.85)'; ctx.beginPath(); ctx.moveTo(-25, -7); ctx.lineTo(-62 - Math.random() * 22, 0); ctx.lineTo(-25, 7); ctx.fill(); }
+  if (c.pop > 0 && c.ph.exh) { const f = Math.min(1, c.pop / .2), L = (14 + 8 * c.ph.exh) * (.5 + f);
+    [-7, 7].forEach((yy, i) => { if (c.ph.exh < 3 && i) return; ctx.fillStyle = 'rgba(255,170,40,' + (.9 * f) + ')'; ctx.beginPath(); ctx.moveTo(-25, yy - 3); ctx.lineTo(-25 - L - Math.random() * 8, yy); ctx.lineTo(-25, yy + 3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,200,' + f + ')'; ctx.beginPath(); ctx.arc(-26, yy, 3.5 * f, 0, 6.283); ctx.fill(); }); }
   if (isMe) { ctx.strokeStyle = '#2fe08a'; ctx.lineWidth = 3; roundRect(-27, -17, 54, 34, 10); ctx.stroke(); }
   ctx.restore();
 }
@@ -787,7 +805,7 @@ function audioInit() {
     engG = AC.createGain(); engG.gain.value = 0; osc.connect(f); f.connect(engG); engG.connect(master); osc.start();
   } catch (e) { AC = null; }
 }
-function engineSet(r, boost) { if (!AC || !osc) return; const on = (state === 'race' || state === 'countdown' || state === 'finish'); osc.frequency.setTargetAtTime(58 + r * 170 + (boost ? 35 : 0), AC.currentTime, .05); engG.gain.setTargetAtTime(on ? .02 + r * .025 : 0, AC.currentTime, .08); }
+function engineSet(r, boost) { if (!AC || !osc) return; const on = (state === 'race' || state === 'countdown' || state === 'finish'); osc.frequency.setTargetAtTime(58 + r * 170 + (boost ? 35 : 0), AC.currentTime, .05); const xs = (typeof me !== 'undefined' && me && me.ph && me.ph.exh) ? EXH_SND[me.ph.exh] : 1; engG.gain.setTargetAtTime(on ? (.02 + r * .025) * xs : 0, AC.currentTime, .08); }
 function tone(freq, t, dur, type, vol, lpf, bus) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq; let node = o;
   if (lpf) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lpf; o.connect(f); node = f; }
@@ -852,6 +870,7 @@ function sfx(kind) {
   if (!AC) return; const t = AC.currentTime;
   if (kind === 'beep') tone(660, t, .2, 'square', .16, 2500);
   else if (kind === 'go') { tone(1320, t, .45, 'square', .2, 3500); }
+  else if (kind === 'pop') { tone(110, t, .09, 'square', .16, 700); noiseHit(t, .12, .28, 1200); noiseHit(t + .07, .08, .18, 1800); }
   else if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, t + i * .12, .35, 'square', .14, 3000));
   else if (kind === 'lose') [392, 330, 262].forEach((f, i) => tone(f, t + i * .18, .4, 'triangle', .2));
 }
