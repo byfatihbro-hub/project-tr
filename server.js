@@ -32,7 +32,12 @@ const userSessionSchema = new mongoose.Schema({
     carMods: { type: Array, default: [] },        // araç modifiyeleri: 'araba_id:parca:seviye' (ör. civic_ek9:engine:2)
     cards: { type: Object, default: {} },         // kartlar (koleksiyon): { araba_id: adet }  -> artık sunucuda tutulur
     stars: { type: Object, default: {} },         // sentezlenen yıldızlar: { araba_id: 0-2 }  (her yıldız +%7)
-    cardsMigrated: { type: Boolean, default: false }
+    cardsMigrated: { type: Boolean, default: false },
+    passHash: { type: String, default: '' }, passSalt: { type: String, default: '' },   // 🔐 şifre (scrypt)
+    tokens: { type: Array, default: [] },         // giriş anahtarları (sha256), en fazla 6 cihaz
+    frozen: { type: Boolean, default: false },    // uzun süre girmeyen hesap: dondurulur (veri silinmez)
+    notes: { type: Array, default: [] },          // girişte gösterilecek bildirimler (haftalık ödül vb.)
+    exhausts: { type: Object, default: {} }       // araç başına egzoz: { araba_id: 1..5 }
 });
 const listingSchema = new mongoose.Schema({
     seller: String, cardId: String, price: Number,
@@ -40,6 +45,11 @@ const listingSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
 });
 const Listing = mongoose.models.Listing || mongoose.model('Listing', listingSchema);
+const lbSchema = new mongoose.Schema({ week: String, board: String, stage: Number, username: String, time: Number });
+lbSchema.index({ week: 1, board: 1, stage: 1, time: 1 });
+const LbEntry = mongoose.models.LbEntry || mongoose.model('LbEntry', lbSchema);
+const lbPayoutSchema = new mongoose.Schema({ week: { type: String, unique: true } });
+const LbPayout = mongoose.models.LbPayout || mongoose.model('LbPayout', lbPayoutSchema);
 const groupMetaSchema = new mongoose.Schema({
     roomId: { type: String, unique: true }, owner: String, members: { type: [String], default: [] },
     code: String, isPrivate: { type: Boolean, default: true }
@@ -51,7 +61,7 @@ const UserSession = mongoose.models.UserSession || mongoose.model('UserSession',
 async function broadcastActiveUsers() {
     try {
         const activeSessions = await UserSession.find({});
-        const users = activeSessions.map(u => ({
+        const users = activeSessions.filter(u => !u.frozen).map(u => ({
             username: u.username,
             avatar: u.avatar || '',
             points: u.points || 0
@@ -89,10 +99,68 @@ const TOUGE_MIN_TIME = [34, 38, 40, 42, 44, 46, 48, 51, 53, 57];         // sani
 const DEFAULT_EVENT_STAGES = [{"name": "Fırtına Virajı • Tur 1", "driver": "Aylin", "rival": "r12_gordini", "skill": 0.86, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 24, "minTime": 45}, {"name": "Fırtına Virajı • BOSS", "driver": "Deniz", "rival": "r21_turbo", "skill": 0.85, "pace": 1.0, "seed": 101, "maxCurve": 7.4, "hairpins": 6, "len": 3400, "reward": 26, "minTime": 46, "boss": true}, {"name": "Buzul Geçidi • Tur 1", "driver": "Tuna", "rival": "r25_turbo", "skill": 0.92, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 28, "minTime": 48}, {"name": "Buzul Geçidi • BOSS", "driver": "Ayaz", "rival": "civic_ek9", "skill": 0.85, "pace": 1.0, "seed": 137, "maxCurve": 7.8, "hairpins": 7, "len": 3600, "reward": 32, "minTime": 50, "boss": true}, {"name": "Zirve Hattı • Tur 1", "driver": "Berk", "rival": "subaru_spec_d", "skill": 0.95, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 36, "minTime": 52}, {"name": "Zirve Hattı • BOSS", "driver": "Yıldız \"Cosworth\"", "rival": "subaru_cs400", "skill": 0.85, "pace": 1.0, "seed": 173, "maxCurve": 8.0, "hairpins": 8, "len": 3800, "reward": 42, "minTime": 54, "boss": true}, {"name": "Kristal Vadi • Tur 1", "driver": "Lara", "rival": "clio_williams", "skill": 0.95, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 34, "minTime": 54}, {"name": "Kristal Vadi • BOSS", "driver": "Mert", "rival": "fiat_131_abarth", "skill": 0.85, "pace": 1.0, "seed": 211, "maxCurve": 8.1, "hairpins": 8, "len": 3900, "reward": 38, "minTime": 54, "boss": true}, {"name": "Kutup Hattı • Tur 1", "driver": "Poyraz", "rival": "ford_focus_st", "skill": 0.96, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 42, "minTime": 55}, {"name": "Kutup Hattı • BOSS", "driver": "Kutup Kaan", "rival": "megane4_rs", "skill": 0.85, "pace": 1.0, "seed": 257, "maxCurve": 8.3, "hairpins": 9, "len": 4100, "reward": 50, "minTime": 55, "boss": true}, {"name": "Aurora Zirvesi • BOSS", "driver": "Nehir", "rival": "lamborghini_huracan", "skill": 0.93, "pace": 1.0, "seed": 311, "maxCurve": 8.5, "hairpins": 10, "len": 4400, "reward": 60, "minTime": 60, "boss": true, "hard": 1.5}, {"name": "Gece Yarısı Rampası • BOSS", "driver": "Kuzgun", "rival": "ferrari_f40", "skill": 0.93, "pace": 1.0, "seed": 353, "maxCurve": 8.6, "hairpins": 10, "len": 4500, "reward": 64, "minTime": 61, "boss": true, "hard": 1.5}, {"name": "Kar Fırtınası Kalesi • BOSS", "driver": "Demir Reis", "rival": "gma_t50", "skill": 0.94, "pace": 1.0, "seed": 397, "maxCurve": 8.7, "hairpins": 11, "len": 4600, "reward": 68, "minTime": 62, "boss": true, "hard": 1.5}, {"name": "Donmuş Şelale • BOSS", "driver": "Doktor Buz", "rival": "koenigsegg_agera_r", "skill": 0.95, "pace": 1.0, "seed": 443, "maxCurve": 8.8, "hairpins": 11, "len": 4700, "reward": 74, "minTime": 63, "boss": true, "hard": 1.5}, {"name": "Sonsuz Kış • FİNAL BOSS", "driver": "Boran", "rival": "koenigsegg_jesko", "skill": 0.96, "pace": 1.0, "seed": 499, "maxCurve": 9.0, "hairpins": 12, "len": 4900, "reward": 90, "minTime": 65, "boss": true, "hard": 1.5}];
 // 🔧 ARAÇ MODİFİYE: her parça 3 seviye, puanla alınır (puan sunucuda düşer)
 const MOD_PARTS = {
-    engine: { name: 'Motor',  cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
-    tires:  { name: 'Lastik', cost: [30, 60, 110] },   // seviye başına +%4 yol tutuş
-    turbo:  { name: 'Turbo',  cost: [35, 70, 120] }    // seviye başına -%6 hızlanma süresi
+    engine:     { name: 'Motor',       cost: [40, 80, 140] },   // seviye başına +%3 maksimum hız
+    tires:      { name: 'Lastik',      cost: [30, 60, 110] },   // seviye başına +%4 yol tutuş
+    turbo:      { name: 'Turbo',       cost: [35, 70, 120] },   // seviye başına -%6 hızlanma süresi
+    ecu:        { name: 'Beyin (ECU)', cost: [45, 90, 150] },   // seviye başına +%2 hız, -%2 hızlanma süresi
+    suspension: { name: 'Süspansiyon', cost: [30, 60, 110] },   // seviye başına +%3 yol tutuş
+    weight:     { name: 'Hafifletme',  cost: [40, 80, 140] },   // seviye başına -%3 hızlanma süresi, +%1 tutuş
+    gearbox:    { name: 'Şanzıman',    cost: [35, 70, 125] }    // seviye başına -%3 hızlanma süresi, +%1 hız
 };
+// Parça takılınca oyuncuya gösterilen açıklama (seviye 1, 2, 3)
+const MOD_NOTES = {
+    engine:     ['Eksantrik mili dereceli eksantrik miline çevrildi.', 'Piston ve kollar dövme (forge) olanlarla değiştirildi, supap yayları güçlendirildi.', 'Motor blok revizyonu yapıldı: yüksek sıkıştırma, işlenmiş kafa, performans yağ pompası.'],
+    tires:      ['Lastikler yarı-slick sportif lastiklerle değiştirildi.', 'Geniş jant ve yumuşak karışım yarış lastiği takıldı.', 'Tam slick yarış lastikleri ve ısıtma battaniyesi hazır.'],
+    turbo:      ['Orijinal turbo daha büyük bir turboyla değiştirildi, basınç artırıldı.', 'Intercooler büyütüldü ve boost kontrol valfi takıldı.', 'Çift-yataklı bilyalı turbo ve yarış wastegate takıldı.'],
+    ecu:        ['Stage 1 yazılım: yakıt ve ateşleme haritası yenilendi.', 'Programlanabilir ECU takıldı, rölanti ve rev limiti açıldı.', 'Tam yarış ECU’su: launch control ve anti-lag haritası yüklendi.'],
+    suspension: ['Spor yaylar takıldı, araç yere indirildi.', 'Ayarlanabilir coilover süspansiyon ve viraj denge çubuğu takıldı.', 'Yarış coilover seti, sert burç ve önde alt çerçeve takviyesi yapıldı.'],
+    weight:     ['Arka koltuklar ve ses yalıtımı söküldü.', 'Karbon kaput ve plastik camlar takıldı.', 'Kafes ve yarış koltuğu dışında tüm gereksizler atıldı: tam hafifletme.'],
+    gearbox:    ['Kısa oranlı vites kolu ve güçlendirilmiş debriyaj takıldı.', 'Kısa oranlı dişli seti ve sınırlı kayma diferansiyeli takıldı.', 'Sıralı (sekansiyel) yarış şanzımanı takıldı.']
+};
+// 🔊 EGZOZ DÜKKÂNI: araca özel, tek egzoz (yenisini almak eskisinin yerine geçer). pw: hızlanma süresi azalması, top: tepe hız artışı
+const EXHAUSTS = [
+    { id: 1, name: 'Konya İşi Egzoz',        price: 20,  pw: 0.005, top: 0,     snd: 'Çok gürültülü, güç neredeyse yok. Ama herkes duyar!' },
+    { id: 2, name: 'Warex Sport',            price: 50,  pw: 0.02,  top: 0.01,  snd: 'Sportif tok ses, hafif güç artışı.' },
+    { id: 3, name: 'Tarmak Racing',          price: 90,  pw: 0.04,  top: 0.02,  snd: 'Gür ve keskin ses, çift alev.' },
+    { id: 4, name: 'Kraken Titanyum',        price: 150, pw: 0.06,  top: 0.03,  snd: 'Titanyum hattı: derin ses, güçlü patlamalar.' },
+    { id: 5, name: 'Ejder Full Titanyum',    price: 220, pw: 0.07,  top: 0.035, snd: 'Yarış egzozu: en yüksek güç ve en sert ses.' }
+];
+function modsFull(u) {   // modifiye + egzoz birlikte (oyunlar m.exhaust okur)
+    const m = modsMap(u.carMods), ex = (u.exhausts && typeof u.exhausts === 'object') ? u.exhausts : {};
+    Object.keys(ex).forEach(c => { const n = Math.floor(Number(ex[c])); if (n >= 1 && n <= EXHAUSTS.length) { m[c] = m[c] || {}; m[c].exhaust = n; } });
+    return m;
+}
+const frozenUsers = new Set();
+async function freezeSweep() {
+    const cutoff = new Date(Date.now() - FREEZE_DAYS * 86400000);
+    const list = await UserSession.find({ lastSeen: { $lt: cutoff } });
+    const names = [];
+    for (const u of list) { frozenUsers.add(u.username); if (!u.frozen) names.push(u.username); }
+    for (const n of names) await UserSession.updateOne({ username: n }, { $set: { frozen: true } });
+    if (names.length) { console.log('Dondurulan hesap:', names.length); broadcastActiveUsers(); }
+}
+async function payWeekly() {   // geçen haftanın her pistinde ilk 3'e puan (haftada bir kez)
+    const prevWeek = new Date(trWeekStart() - 7 * 86400000 + 3 * 3600000).toISOString().slice(0, 10);
+    const entries = await LbEntry.find({ week: prevWeek });
+    if (!entries.length) return;
+    try { await new LbPayout({ week: prevWeek }).save(); } catch (e) { return; }   // zaten ödendi (unique)
+    const groups = {};
+    entries.forEach(e => { const k = e.board + ':' + e.stage; (groups[k] = groups[k] || []).push(e); });
+    const total = {}, lines = {};
+    Object.keys(groups).forEach(k => {
+        groups[k].sort((a, b) => a.time - b.time).slice(0, 3).forEach((e, i) => {
+            total[e.username] = (total[e.username] || 0) + LB_REWARD[i];
+            (lines[e.username] = lines[e.username] || []).push((i + 1) + '.' + (k.startsWith('kus') ? 'Kuşbakışı ' : 'Touge ') + (Number(k.split(':')[1]) + 1));
+        });
+    });
+    for (const name of Object.keys(total)) {
+        const note = '🏆 Geçen haftanın sıralamasında ' + lines[name].join(', ') + ' oldun! +' + total[name] + ' puan hesabına eklendi.';
+        await UserSession.updateOne({ username: name }, { $inc: { points: total[name] }, $push: { notes: note } });
+        const live = socketsOf(name);
+        if (live.length) { live.forEach(sk => { try { botWhisper(sk, BOT.news, note); } catch (e) {} }); await UserSession.updateOne({ username: name }, { $pull: { notes: note } }); }   // çevrimiçiyse hemen gösterildi
+    }
+    console.log('Haftalık ödül dağıtıldı:', prevWeek, Object.keys(total).length, 'kişi');
+}
 function modsMap(arr) {
     const m = {};
     (Array.isArray(arr) ? arr : []).forEach(e => {
@@ -102,7 +170,7 @@ function modsMap(arr) {
     return m;
 }
 const groupRate = {};   // grup kurma hız sınırı
-const MIN_TIME_SLACK = 0.85;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
+const MIN_TIME_SLACK = 0.80;   // modifiyeli araçlar biraz hızlı bitirebilir; asgari süre kontrolü %10 esnek
 // 🏔️ Kuşbakışı Touge puanları (5 aşama; son aşama boss)
 const KUS_FIRST = [20, 25, 30, 35, 60, 40, 45, 50, 80];                  // ilk kez yenince
 const KUS_REPEAT = [2, 2, 3, 3, 5, 4, 4, 5, 8];                      // tekrar yenince
@@ -117,6 +185,39 @@ const onlineDaily = {};      // kullanıcı -> { day, n, pairs: {rakip: sayı} }
 let onlineSeq = 1;
 const DAILY_POINT_LIMIT = 3000;                          // oyundan günde en fazla kazanılabilecek puan (etkinlikte +60)
 const dailyPts = {};
+function trWeekStart(now) {   // bu haftanın pazartesi 00:00 (TR) anı, ms (UTC)
+    const tr = new Date((now || Date.now()) + 3 * 3600000);
+    const dow = (tr.getUTCDay() + 6) % 7;
+    return Date.UTC(tr.getUTCFullYear(), tr.getUTCMonth(), tr.getUTCDate() - dow) - 3 * 3600000;
+}
+function trWeek() { return new Date(trWeekStart() + 3 * 3600000).toISOString().slice(0, 10); }
+function trWeekEnd() { return trWeekStart() + 7 * 86400000; }
+async function lbRecord(board, stage, username, time) {
+    try {
+        const q = { week: trWeek(), board: board, stage: stage, username: username }, t = Math.round(time * 100) / 100;
+        const cur = await LbEntry.findOne(q);
+        if (!cur) await new LbEntry(Object.assign({ time: t }, q)).save();
+        else if (t < cur.time) await LbEntry.updateOne(q, { $set: { time: t } });
+    } catch (e) { console.error('lbRecord hatası:', e.message); }
+}
+// 🔐 ŞİFRE / GİRİŞ ANAHTARI
+const _crypto = require('crypto');
+const hashPass = (pass, salt) => _crypto.scryptSync(String(pass), salt, 32).toString('hex');
+const sha = (t) => _crypto.createHash('sha256').update(String(t)).digest('hex');
+function checkPass(u, pass) {
+    if (!u.passHash || typeof pass !== 'string' || !pass) return false;
+    try { return _crypto.timingSafeEqual(Buffer.from(hashPass(pass, u.passSalt), 'hex'), Buffer.from(u.passHash, 'hex')); } catch (e) { return false; }
+}
+function newToken(u) {   // yeni cihaz anahtarı üretir, kullanıcıya ekler (kaydetmek çağıranın işi)
+    const t = _crypto.randomBytes(24).toString('hex');
+    u.tokens = (Array.isArray(u.tokens) ? u.tokens : []).concat([sha(t)]).slice(-6);
+    return t;
+}
+const loginFails = {};   // kullanıcı adı -> { n, t }  (kaba kuvvet engeli)
+function loginBlocked(name) { const f = loginFails[name]; return !!(f && Date.now() - f.t < 10 * 60000 && f.n >= 8); }
+function loginFail(name) { const f = loginFails[name]; if (f && Date.now() - f.t < 10 * 60000) { f.n++; f.t = Date.now(); } else loginFails[name] = { n: 1, t: Date.now() }; }
+const FREEZE_DAYS = 90;
+const LB_REWARD = [30, 20, 10];   // haftalık sıralama: her pistte ilk 3'e puan
 const trDay = (d) => (d || new Date()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
 
@@ -162,11 +263,14 @@ function eventState() {
 }
 const dailyLimit = () => DAILY_POINT_LIMIT + (eventState().active ? 60 : 0);
 
+if (process.env.TR_TEST) global.__tr = { payWeekly, freezeSweep, frozenUsers };   // sadece testler için
 mongoose.connect(MONGODB_URI)
     .then(async () => {
         console.log('MongoDB Atlas bağlantısı başarılı! 🟢');
         
         await UserSession.updateMany({}, { socketId: 'disconnected' });
+        try { await freezeSweep(); await payWeekly(); } catch (e) { console.error('açılış görevleri:', e.message); }
+        setInterval(() => { freezeSweep().catch(() => {}); payWeekly().catch(() => {}); }, 3600000);
 
         let dbSettings = await Settings.findOne({ type: 'global' });
         if (!dbSettings) {
@@ -187,6 +291,13 @@ const CARD_RARITY = {"subaru_spec_d":"limited","subaru_cs400":"limited","civic_e
 const RARITY_W = { normal: 9, rare: 5, super_rare: 3, ultra_rare: 1.8, mythic: 0.9, limited: 0.4, blup: 1 };
 const CARD_IDS = Object.keys(CARD_RARITY);
 const BOX_COST = 50;
+// 🎁 SANDIKLAR: fiyat -> kart nadirlik ağırlıkları (pahalı sandıkta normal kart az, limited/mythic çok)
+const CRATES = {
+    50:  { name: 'TR Sandığı',    w: RARITY_W },
+    100: { name: 'Gümüş Sandık',  w: { normal: 4,   rare: 5,   super_rare: 4,   ultra_rare: 2.6, mythic: 1.5, limited: 0.8, blup: 1 } },
+    200: { name: 'Altın Sandık',  w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: 1.6, blup: 1 } },
+    500: { name: 'Elmas Sandık',  w: { normal: 0.3, rare: 1.5, super_rare: 3,   ultra_rare: 4,   mythic: 4.5, limited: 4,   blup: 1 } }
+};
 const SITE_SELL = { normal: 5, rare: 10, super_rare: 18, ultra_rare: 30, mythic: 50, limited: 90, blup: 40 };   // siteye satış fiyatı (bilerek düşük)
 const MARKET_MAX_PRICE = 100000, MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 10;
 const SYNTH_NEED = 10, SYNTH_MAX = 2;      // 10 kopya = +1 yıldız (+%7), en fazla 2 yıldız
@@ -195,10 +306,11 @@ const TRADE_TTL = 5 * 60000;
 let _lockP = Promise.resolve();
 function withLock(fn) { const run = _lockP.then(() => fn()); _lockP = run.catch(() => {}); return run; }
 
-function pickCardServer() {
-    let total = 0; for (const id of CARD_IDS) total += RARITY_W[CARD_RARITY[id]] || 1;
+function pickCardServer(tier) {
+    const W = (CRATES[tier] || CRATES[50]).w;
+    let total = 0; for (const id of CARD_IDS) total += W[CARD_RARITY[id]] || 1;
     let r = Math.random() * total;
-    for (const id of CARD_IDS) { r -= RARITY_W[CARD_RARITY[id]] || 1; if (r < 0) return id; }
+    for (const id of CARD_IDS) { r -= W[CARD_RARITY[id]] || 1; if (r < 0) return id; }
     return CARD_IDS[CARD_IDS.length - 1];
 }
 function cleanCards(o) {
@@ -466,8 +578,42 @@ async function botCommand(socket, room, text, who) {
 
 // 🧠 Sohbet + Araştırma botları (Claude API; anahtar yoksa araştırma Vikipedi'den çalışır)
 function onlineHumans() { const set = new Set(); for (const s of io.sockets.sockets.values()) if (s.username) set.add(s.username); return set.size; }
+// 💬 Anahtarsız (ücretsiz) sohbet botu: hazır cevaplarla konuşur
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+const LOCAL_FACTS = ['Bugatti Veyron 400 km/s üstüne çıkabilen ilk seri üretim arabalardan biri.', 'Toyota AE86, drift kültürünün efsanesi. Hafif ve arkadan itişli olması yüzünden.', 'Tofaş Şahin ve Doğan, Türkiye yollarının en tanıdık arabalarından.', 'Ford Escort Cosworth\'un koca spoileri sadece görüntü için değil, ralli için indirme kuvveti üretir.', 'Koenigsegg Jesko 480 km/s üstü hedefleyen bir hiper araba.', 'Renault 5 Turbo motoru arkada, orta motorlu bir ralli canavarıdır.', 'Subaru Impreza WRX STI, dört çeker sistemiyle karda ve çamurda çok iyidir.', 'McLaren F1 uzun yıllar dünyanın en hızlı seri üretim arabasıydı.'];
+const LOCAL_TIPS = ['Modifiye Garajı\'nda önce Motor\'u yükseltmek en çok hız verir.', 'Aynı karttan 10 kopya biriktirirsen ⭐ Sentez ile arabanı %7 güçlendirebilirsin.', 'Fazla kartlarını Kart Pazarı\'nda oyunculara sat, siteye satmaktan çok daha kazançlı.', 'Bolu Dağı\'nda serbest gezinti ücretsiz, gaza bas!', 'Virajlarda drift yapıp turbo doldurmayı unutma.', 'Günlük ödülü her gün almayı unutma, 7. gün en büyük ödül!', 'Kış Festivali\'ndeki 💀 işaretli bosslar çok zor, iyi bir araba ve modifiye şart.'];
+const LOCAL_JOKES = ['Arabam neden hiç yorulmaz? Çünkü hep "benzin" veriyoruz ona.', 'Tofaş yokuşta durunca ne der? "Ben burada iyiyim, siz devam edin."', 'Sürücü kursunda hoca: "Fren hangisi?" Öğrenci: "Hocam, benim arabada hiç çalışmıyor ki."', 'Lastik neden hep üzgün? Hayat çok yokuş, çok çukur.', 'Park yeri bulmak gerçek bir yarış: Kazanan hiç yok.'];
+function localReply(who, text) {
+    const t = lc(text).replace(/[ıİ]/g, 'i').replace(/[çÇ]/g, 'c').replace(/[şŞ]/g, 's').replace(/[ğĞ]/g, 'g').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u');
+    const has = (...w) => w.some(x => t.indexOf(x) !== -1);
+    const word = (...w) => w.some(x => new RegExp('(^|[^a-z0-9])' + x + '([^a-z0-9]|$)').test(t));
+    if (word('sa', 'selam', 'slm', 'merhaba', 'mrb', 'selamlar') || has('selamun aleyk')) return pickOne(['Aleyküm selam ' + who + '! 👋', 'Selam ' + who + '! Hoş geldin 🚗', 'Merhaba ' + who + '! Bugün hangi dağa çıkıyoruz?']);
+    if (has('gunaydin')) return 'Günaydın ' + who + '! ☕ Güne bir yarışla başlayalım mı?';
+    if (has('iyi geceler', 'iyi aksamlar', 'tatli ruyalar')) return pickOne(['İyi geceler ' + who + '! 🌙', 'Tatlı rüyalar, rüyanda drift yaparsın belki 😴']);
+    if (has('nasilsin', 'naber', 'nbr', 'ne yapiyorsun', 'napiyon', 'napıyon', 'nasil gidiyor')) return pickOne(['İyiyim ' + who + ', motorum sıcak 😎 Sen nasılsın?', 'Burada garajda takılıyorum, sen ne yapıyorsun?', 'Süperim! Sen?']);
+    if (has('adin ne', 'kimsin', 'sen kimsin', 'bot musun', 'sen bot', 'yapay zeka')) return 'Ben Project TR\'nin sohbet botuyum 🤖 Gerçek bir yapay zeka değilim, hazır cevaplarla konuşurum ama sohbet etmeyi severim!';
+    if (has('tesekkur', 'sagol', 'sag ol', 'eyvallah', 'saol')) return pickOne(['Rica ederim ' + who + '! 🙌', 'Ne demek, her zaman!', 'Eyvallah kanka 🤝']);
+    if (has('sikildim', 'canim sikkin', 'sikici')) return pickOne(['Sıkıldıysan bir Touge yarışı yap ' + who + '! Ya da /hızlı yaz, mini bilgi oyunu var 🏁', 'Bolu Dağı\'nda serbest gezintiye çık, rahatlatır 🏔️', 'Bir şaka isteyen? "şaka söyle" yaz 😄']);
+    if (has('saka', 'espri', 'komik bir sey')) return pickOne(LOCAL_JOKES);
+    if (has('ipucu', 'tavsiye', 'nasil kazan', 'nasil gec', 'zorlaniyorum', 'yenemiyorum', 'boss')) return 'İpucu: ' + pickOne(LOCAL_TIPS);
+    if (has('araba', 'arabalar', 'supra', 'ferrari', 'lambo', 'bugatti', 'tofas', 'civic', 'subaru', 'jesko', 'mclaren')) return pickOne(['Araba konusu mu? 🔥 ' + pickOne(LOCAL_FACTS), 'Biliyor muydun? ' + pickOne(LOCAL_FACTS)]);
+    if (has('puan', 'para ', 'zengin', 'kazan', 'sandik', 'kutu')) return pickOne(['Puan için günlük ödülü al, yarışları kazan, bosslara bak! ' + pickOne(LOCAL_TIPS), 'Sandık 50 puan. Fazla kartları Kart Pazarı\'nda satarak da puan kazanabilirsin 💰']);
+    if (has('oyun', 'touge', 'yaris', 'kusbakisi', 'etkinlik', 'festival')) return pickOne(['Kış Touge\'de yarış, etkinlikte bosslar seni bekliyor ❄️ Online düello de var!', 'Yarışmak mı istiyorsun? Menüden Kış Touge\'ye gir, istersen arkadaşınla oda kodu belirleyip online karşılaş 🌐']);
+    if (has('seviyorum', 'canim', 'askim', 'iyi ki')) return pickOne(['Ben de seni seviyorum ' + who + ' 🥰 (bir bot kadar tabii)', 'Aww, teşekkürler! 💙']);
+    if (has('hoscakal', 'gule gule', 'bye', 'gorusuruz', 'kib')) return pickOne(['Görüşürüz ' + who + '! 👋', 'Hoşça kal, garaj hep açık 🚗', 'Kendine iyi bak!']);
+    if (has('evet', 'tamam', 'olur', 'ok', 'aynen')) return pickOne(['Süper 👍', 'Anlaştık!', 'Aynen öyle.']);
+    if (has('hayir', 'yok', 'olmaz')) return pickOne(['Peki, sorun değil.', 'Tamamdır, sen bilirsin.']);
+    if (text.indexOf('?') !== -1) return pickOne(['Güzel soru ' + who + '! Ben gerçek bir yapay zeka değilim ama araştırmak istersen /araştır konu yaz 🔎', 'Hmm, bunu bilemedim. /araştır ile Vikipedi\'den bakabiliriz 🔎', 'Emin değilim ama /yardım yazarak yapabileceğim şeylere bakabilirsin.']);
+    return pickOne(['Hmm, ilginç ' + who + '. 🤔', 'Anlıyorum. Devam et, dinliyorum.', 'Bunu not aldım 📝', 'Harika! Başka ne var? 😄', 'Sence yarın hangi pistte yarışalım?', '/yardım yazarsan yapabileceğim şeyleri görürsün.']);
+}
+const autoChatRate = {};
 async function aiChat(socket, room, who, text, auto) {
-    if (!AI_KEY) { if (!auto) botWhisper(socket, BOT.chat, 'Sohbet botu henüz açık değil (yöneticinin Render\'a ANTHROPIC_API_KEY eklemesi gerekir).'); return; }
+    if (!AI_KEY) {          // anahtar yoksa ücretsiz hazır-cevap modu
+        const now = Date.now();
+        if (auto && now - (autoChatRate[who] || 0) < 4000) return;
+        autoChatRate[who] = now;
+        return botPost(room, BOT.chat, localReply(who, text));
+    }
     const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.chat, lim);
     const mem = chatMem[who] && Date.now() - chatMem[who].t < 30 * 60000 ? chatMem[who] : (chatMem[who] = { t: 0, msgs: [] });
     mem.msgs.push({ role: 'user', content: who + ': ' + text.slice(0, 500) }); mem.msgs = mem.msgs.slice(-8);
@@ -566,34 +712,56 @@ io.on('connection', async (socket) => {
         if (isBotName(username) || username.length > 30) {
             return callback({ success: false, message: "Bu isim kullanılamaz." });
         }
-        
+        const pass = (data && typeof data === 'object' && typeof data.password === 'string') ? data.password : '';
+        const tok = (data && typeof data === 'object' && typeof data.token === 'string') ? data.token : '';
+        let issuedToken = '', wasFrozen = false;
         try {
+            if (loginBlocked(username)) return callback({ success: false, message: 'Çok fazla yanlış deneme. 10 dakika sonra tekrar dene.' });
             let isNewUser = false;
             let user = await UserSession.findOne({ username: username });
             if (!user) {
+                if (pass.length < 4 || pass.length > 64) return callback({ success: false, needPassword: 'new', message: 'Yeni hesap için en az 4 karakterlik bir şifre belirle.' });
+                const salt = _crypto.randomBytes(16).toString('hex');
                 user = new UserSession({
                     username: username,
                     socketId: socket.id,
                     avatar: avatar || '',
                     points: 150, // Yeni kullanıcılara başlangıç puanı
-                    inventory: ['AE86 Trueno (Başlangıç)']
+                    inventory: ['AE86 Trueno (Başlangıç)'],
+                    passSalt: salt, passHash: hashPass(pass, salt)
                 });
+                issuedToken = newToken(user);
                 await user.save();
                 isNewUser = true;
             } else {
+                if (user.passHash) {
+                    const tokOk = !!tok && (user.tokens || []).includes(sha(tok));
+                    if (!tokOk) {
+                        if (!checkPass(user, pass)) { if (pass) loginFail(username); return callback({ success: false, needPassword: 'login', message: pass ? 'Şifre yanlış.' : 'Bu hesabın şifresi var, şifreni yaz.' }); }
+                        issuedToken = newToken(user);
+                    }
+                }
+                wasFrozen = !!user.frozen; user.frozen = false; frozenUsers.delete(username);
                 user.socketId = socket.id;
                 if (avatar) user.avatar = avatar;
+                user.lastSeen = new Date();
                 await user.save();
             }
 
             socket.username = username;
-            callback({ success: true, cards: cleanCards(user.cards), stars: user.stars || {}, cardsMigrated: !!user.cardsMigrated, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsMap(user.carMods), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '' });
+            callback({ success: true, cards: cleanCards(user.cards), stars: user.stars || {}, cardsMigrated: !!user.cardsMigrated, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsFull(user), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '', token: issuedToken || undefined, needSetPassword: !user.passHash });
             broadcastActiveUsers();
             sendGroupsTo(socket);
             const welcomeSock = socket, welcomeUser = user;
             setTimeout(() => {
                 try { botWhisper(welcomeSock, BOT.news, 'Hoş geldin ' + username + '! ' + dailyInfoText(welcomeUser) + ' • Bot komutları için /yardım yaz.'); } catch (e) {}
             }, 3000);
+            if (wasFrozen) setTimeout(() => { try { botWhisper(welcomeSock, BOT.news, '🧊 Hesabın uzun süre girilmediği için dondurulmuştu, tekrar açıldı. Verilerin duruyor!'); } catch (e) {} }, 3500);
+            if (Array.isArray(user.notes) && user.notes.length) {
+                const ns = user.notes.slice(0, 10); UserSession.updateOne({ username: username }, { $set: { notes: [] } }).catch(() => {});
+                ns.forEach((n, i) => setTimeout(() => { try { botWhisper(welcomeSock, BOT.news, n); } catch (e) {} }, 4200 + i * 600));
+            }
+            if (!user.passHash) setTimeout(() => { try { botWhisper(welcomeSock, BOT.news, '🔐 Hesabına şifre koy! Şifresiz hesaba herkes senin adınla girebilir. Menüden "Şifre" kısmına bak.'); } catch (e) {} }, 5000);
             if (isNewUser) botPost('global', BOT.news, '🎉 Yeni sürücü aramıza katıldı: ' + username + '. Hoş geldin!');
         } catch (err) {
             console.error('Kullanıcı kaydedilemedi:', err);
@@ -601,18 +769,38 @@ io.on('connection', async (socket) => {
         }
     });
 
+    // 🔐 ŞİFRE KOY / DEĞİŞTİR
+    socket.on('set_password', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        const np = d && typeof d.password === 'string' ? d.password : '', op = d && typeof d.old === 'string' ? d.old : '';
+        if (np.length < 4 || np.length > 64) return reply({ success: false, message: 'Şifre en az 4 karakter olmalı.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            if (u.passHash) {
+                if (loginBlocked(socket.username)) return reply({ success: false, message: 'Çok fazla yanlış deneme, biraz bekle.' });
+                if (!checkPass(u, op)) { loginFail(socket.username); return reply({ success: false, message: 'Eski şifre yanlış.' }); }
+            }
+            u.passSalt = _crypto.randomBytes(16).toString('hex'); u.passHash = hashPass(np, u.passSalt); u.tokens = [];
+            const t = newToken(u); await u.save();
+            reply({ success: true, token: t });
+        } catch (e) { console.error('set_password:', e); reply({ success: false }); }
+    });
+
     // 🎁 KUTU AÇMA VE ARAÇ DÜŞÜRME SİSTEMİ
-    socket.on('open_box', async (cost, callback) => {
+    socket.on('open_box', async (arg, callback) => {
         if (typeof callback !== 'function') return;
         if (!socket.username) return callback({ success: false, message: 'Giriş yapmamışsın.' });
         try {
-            // fiyat sunucuda sabit (istemciden gelen 'cost' artık dikkate alınmaz); kartı sunucu seçer
-            const cardId = pickCardServer();
+            // sandık türü sunucuda bilinen fiyatlardan biri olmalı; kartı sunucu seçer
+            const tier = Number(arg && typeof arg === 'object' ? arg.tier : arg), price = CRATES[tier] ? tier : BOX_COST;
+            const cardId = pickCardServer(price);
             const r = await UserSession.findOneAndUpdate(
-                { username: socket.username, points: { $gte: BOX_COST } },
-                { $inc: { points: -BOX_COST, ['cards.' + cardId]: 1 } }, { new: true });
+                { username: socket.username, points: { $gte: price } },
+                { $inc: { points: -price, ['cards.' + cardId]: 1 } }, { new: true });
             if (!r) return callback({ success: false, message: 'Yetersiz puan kanka!' });
-            callback({ success: true, remainingPoints: r.points, cardId: cardId, count: (r.cards || {})[cardId] || 1, cards: cleanCards(r.cards) });
+            callback({ success: true, remainingPoints: r.points, cardId: cardId, count: (r.cards || {})[cardId] || 1, cards: cleanCards(r.cards), tier: price });
             broadcastActiveUsers();
         } catch (err) {
             console.error('Kutu açma hatası:', err);
@@ -626,6 +814,22 @@ io.on('connection', async (socket) => {
     });
 
     // 🏁 KIŞ TOUGE: yarış başlangıcı (sunucu süreyi ölçer). Aşama 0-5 normal, 6-9 etkinlik.
+    // 🏆 HAFTALIK SIRALAMA (pazartesi 00:00 Türkiye saatinde sıfırlanır; süre sunucuda ölçülür)
+    socket.on('lb_get', async (data, cb) => {
+        if (typeof cb !== 'function') return;
+        const board = data && data.board === 'kus' ? 'kus' : 'touge', stage = Math.floor(Number(data && data.stage));
+        if (!(stage >= 0 && stage < 40)) return cb({ success: false });
+        try {
+            const week = trWeek(), q = { week: week, board: board, stage: stage };
+            const top = await LbEntry.find(q).sort({ time: 1 }).limit(10).lean();
+            let me = null;
+            if (socket.username) {
+                const mine = await LbEntry.findOne(Object.assign({ username: socket.username }, q));
+                if (mine) me = { time: mine.time, rank: (await LbEntry.countDocuments(Object.assign({ time: { $lt: mine.time } }, q))) + 1 };
+            }
+            cb({ success: true, top: top.map(e => ({ user: e.username, time: e.time })), me: me, resetMs: trWeekEnd() - Date.now() });
+        } catch (err) { console.error('lb_get hatası:', err); cb({ success: false }); }
+    });
     socket.on('touge_start', async (stage, cb) => {
         const reply = (o) => { if (typeof cb === 'function') cb(o); };
         if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
@@ -665,6 +869,7 @@ io.on('connection', async (socket) => {
             if (!u) return reply({ success: false });
             const cleared = isEv ? (u.eventCleared || 0) : (u.tougeCleared || 0);
             if (idx > cleared) return reply({ success: false });
+            lbRecord('touge', run.stage, socket.username, elapsed);
             const firstWin = idx === cleared;
             let reward = isEv ? evList[idx].reward : TOUGE_REWARD[idx];
             reward = firstWin ? reward + 3 : Math.ceil(reward / 2);
@@ -711,6 +916,7 @@ io.on('connection', async (socket) => {
             if (!u) return reply({ success: false });
             const cleared = u.kusCleared || 0;
             if (idx > cleared) return reply({ success: false });
+            lbRecord('kus', idx, socket.username, elapsed);
             const firstWin = idx === cleared;
             let give = firstWin ? KUS_FIRST[idx] : KUS_REPEAT[idx];
             if (!firstWin) {   // tekrar galibiyet: saatlik tavan (ilk galibiyetler tavana takılmaz)
@@ -734,7 +940,7 @@ io.on('connection', async (socket) => {
         try {
             const u = await UserSession.findOne({ username: socket.username });
             if (!u) return cb({ success: false });
-            cb({ success: true, points: u.points, mods: modsMap(u.carMods), stars: u.stars || {}, parts: MOD_PARTS });
+            cb({ success: true, points: u.points, mods: modsFull(u), stars: u.stars || {}, parts: MOD_PARTS, notes: MOD_NOTES, exhausts: EXHAUSTS });
         } catch (err) { console.error('mods_get hatası:', err); cb({ success: false }); }
     });
     socket.on('mod_buy', async (data, cb) => {
@@ -753,8 +959,27 @@ io.on('connection', async (socket) => {
             const r = await UserSession.findOneAndUpdate(filter, { $inc: { points: -cost }, $push: { carMods: nxt } }, { new: true });
             if (!r) return reply({ success: false, message: 'Yetersiz puan kanka!' });
             broadcastActiveUsers();
-            reply({ success: true, points: r.points, mods: modsMap(r.carMods), level: cur + 1 });
+            reply({ success: true, points: r.points, mods: modsFull(r), level: cur + 1, note: (MOD_NOTES[part] || [])[cur] || '', partName: MOD_PARTS[part].name });
         } catch (err) { console.error('mod_buy hatası:', err); reply({ success: false }); }
+    });
+
+    // 🔊 EGZOZ DÜKKÂNI: araca özel egzoz (kart sahibi olmalı; yenisi eskisinin yerine geçer)
+    socket.on('exhaust_buy', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        const car = d && String(d.car), ex = EXHAUSTS.find(e => e.id === Math.floor(Number(d && d.id)));
+        if (!/^[a-z0-9_]{2,32}$/.test(car || '') || !CARD_RARITY[car] || !ex) return reply({ success: false, message: 'Geçersiz egzoz.' });
+        try {
+            const u = await UserSession.findOne({ username: socket.username });
+            if (!u) return reply({ success: false });
+            if (!((u.cards || {})[car] > 0)) return reply({ success: false, message: 'Bu araba sende yok.' });
+            if (Number((u.exhausts || {})[car]) === ex.id) return reply({ success: false, message: 'Bu egzoz zaten takılı.' });
+            const r = await UserSession.findOneAndUpdate({ username: socket.username, points: { $gte: ex.price } },
+                { $inc: { points: -ex.price }, $set: { ['exhausts.' + car]: ex.id } }, { new: true });
+            if (!r) return reply({ success: false, message: 'Yetersiz puan kanka!' });
+            broadcastActiveUsers();
+            reply({ success: true, points: r.points, mods: modsFull(r), note: ex.name + ' takıldı. ' + ex.snd });
+        } catch (err) { console.error('exhaust_buy hatası:', err); reply({ success: false }); }
     });
 
     // 🎪 Etkinlik bilgisi
@@ -1039,7 +1264,7 @@ io.on('connection', async (socket) => {
 
             io.to(targetRoom).emit('chat message', newMessage);
             if (rawText.charAt(0) === '/') botCommand(socket, targetRoom, rawText, cleanUser);
-            else if (AI_KEY && targetRoom === 'global' && rawText.length > 1 && onlineHumans() === 1) aiChat(socket, targetRoom, cleanUser, rawText, true);
+            else if (targetRoom === 'global' && rawText.length > 1 && onlineHumans() === 1) aiChat(socket, targetRoom, cleanUser, rawText, true);
         } catch (err) {
             console.error('Mesaj kaydedilemedi:', err);
         }
@@ -1197,7 +1422,7 @@ io.on('connection', async (socket) => {
         if (!socket.username) return needLogin(cb);
         try {
             const l = await Listing.find({ status: 'active' }).sort({ createdAt: -1 }).limit(150);
-            cb({ success: true, fee: MARKET_FEE, siteSell: SITE_SELL, listings: l.map(x => ({ id: String(x._id), seller: x.seller, cardId: x.cardId, price: x.price })) });
+            cb({ success: true, fee: MARKET_FEE, siteSell: SITE_SELL, listings: l.filter(x => !frozenUsers.has(x.seller)).map(x => ({ id: String(x._id), seller: x.seller, cardId: x.cardId, price: x.price })) });
         } catch (e) { console.error('market_list:', e); cb({ success: false }); }
     });
     socket.on('market_create', (d, cb) => withLock(async () => {
@@ -1237,6 +1462,7 @@ io.on('connection', async (socket) => {
             const l0 = await Listing.findOne({ _id: listingId, status: 'active' });
             if (!l0) return reply({ success: false, message: 'Bu ilan artık yok.' });
             if (l0.seller === socket.username) return reply({ success: false, message: 'Kendi ilanını alamazsın (iptal edebilirsin).' });
+            if (frozenUsers.has(l0.seller)) return reply({ success: false, message: 'Satıcının hesabı dondurulmuş (uzun süredir girmedi).' });
             const paid = await adjustUser(socket.username, { points: -l0.price });
             if (!paid) return reply({ success: false, message: 'Yetersiz puan kanka!' });
             const claimed = await Listing.findOneAndUpdate({ _id: listingId, status: 'active' }, { $set: { status: 'sold', buyer: socket.username } }, { new: true });
