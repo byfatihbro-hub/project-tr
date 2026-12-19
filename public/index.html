@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0b1228">
+<link rel="apple-touch-icon" href="/icon-192.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Fizik 11 - Çalışma Notları</title>
@@ -254,6 +257,7 @@
                 <span>🎁 Günlük Ödül</span>
             </div>
             <div class="nav-item" onclick="openLbModal()" style="background: rgba(255, 215, 0, 0.15); border-color: #ffd54a;"><span>🏆 Haftalık Sıralama</span></div>
+            <div class="nav-item" onclick="location.href='/touge3d.html'" style="background: rgba(120, 90, 255, 0.2); border-color: #8a6bff;"><span>🏎️ Touge 3D (Deneme)</span></div>
             <div class="nav-item" onclick="location.href='/kusbakisi.html'" style="background: rgba(255, 150, 60, 0.2); border-color: #ff9a3c;"><span>🏔️ Kuşbakışı Touge</span></div>
   <div class="nav-item" onclick="location.href='/touge.html'" style="background: rgba(80, 170, 255, 0.2); border-color: #50aaff;">
                 <span>❄️ Kış Touge (Yarış)</span>
@@ -2409,5 +2413,6 @@
   }
 })();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 </body>
 </html>
