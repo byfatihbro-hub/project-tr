@@ -2330,8 +2330,8 @@
   var TIERS = [
     { p: 50,  n: 'TR Sandığı', lab: 'TR',    w: { normal: 9, rare: 5, super_rare: 3, ultra_rare: 1.8, mythic: .9, limited: .4, blup: 1 } },
     { p: 100, n: 'Gümüş',      lab: 'GÜMÜŞ', w: { normal: 4, rare: 5, super_rare: 4, ultra_rare: 2.6, mythic: 1.5, limited: .8, blup: 1 } },
-    { p: 200, n: 'Altın',      lab: 'ALTIN', w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: 1.6, blup: 1 } },
-    { p: 500, n: 'Elmas',      lab: 'ELMAS', w: { normal: .3, rare: 1.5, super_rare: 3, ultra_rare: 4, mythic: 4.5, limited: 4, blup: 1 } }
+    { p: 200, n: 'Altın',      lab: 'ALTIN', w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: .65, blup: 1 } },
+    { p: 500, n: 'Elmas',      lab: 'ELMAS', w: { normal: .3, rare: 1.5, super_rare: 3, ultra_rare: 4, mythic: 4.5, limited: .55, blup: 1 } }
   ];
   function tierOf(p){ return TIERS.filter(function(t){ return t.p === p; })[0] || TIERS[0]; }
   function drawTiers(){
