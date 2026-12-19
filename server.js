@@ -295,8 +295,8 @@ const BOX_COST = 50;
 const CRATES = {
     50:  { name: 'TR Sandığı',    w: RARITY_W },
     100: { name: 'Gümüş Sandık',  w: { normal: 4,   rare: 5,   super_rare: 4,   ultra_rare: 2.6, mythic: 1.5, limited: 0.8, blup: 1 } },
-    200: { name: 'Altın Sandık',  w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: 1.6, blup: 1 } },
-    500: { name: 'Elmas Sandık',  w: { normal: 0.3, rare: 1.5, super_rare: 3,   ultra_rare: 4,   mythic: 4.5, limited: 4,   blup: 1 } }
+    200: { name: 'Altın Sandık',  w: { normal: 1.5, rare: 3.5, super_rare: 4.5, ultra_rare: 3.5, mythic: 2.5, limited: 0.65, blup: 1 } },
+    500: { name: 'Elmas Sandık',  w: { normal: 0.3, rare: 1.5, super_rare: 3,   ultra_rare: 4,   mythic: 4.5, limited: 0.55, blup: 1 } }
 };
 const SITE_SELL = { normal: 5, rare: 10, super_rare: 18, ultra_rare: 30, mythic: 50, limited: 90, blup: 40 };   // siteye satış fiyatı (bilerek düşük)
 const MARKET_MAX_PRICE = 100000, MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 10;
