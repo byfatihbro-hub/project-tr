@@ -1365,6 +1365,9 @@
         });
 
         document.getElementById('pinInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') checkPin(); });
+        // Giriş şifresi kaldırıldı: kilit ekranı otomatik geçilir (hesap şifresi ayrı, o duruyor)
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('pinInput').value = SECRET_PIN; checkPin();
         document.getElementById('nicknameInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') setNickname(); });
 
         const form = document.getElementById('form');
