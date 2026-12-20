@@ -300,7 +300,7 @@ const CRATES = {
     500: { name: 'Elmas Sandık',  w: { normal: 0.3, rare: 1.5, super_rare: 3,   ultra_rare: 4,   mythic: 4.5, limited: 0.55, blup: 1 } }
 };
 const SITE_SELL = { normal: 5, rare: 10, super_rare: 18, ultra_rare: 30, mythic: 50, limited: 90, blup: 40 };   // siteye satış fiyatı (bilerek düşük)
-const MARKET_MAX_PRICE = 100000, MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = 10;
+const MARKET_MAX_PRICE = 100000, MARKET_FEE = 0.05, MARKET_MAX_LISTINGS = Infinity;   // sınırsız ilan
 const SYNTH_NEED = 10, SYNTH_MAX = 2;      // 10 kopya = +1 yıldız (+%7), en fazla 2 yıldız
 const TRADE_TTL = 5 * 60000;
 
@@ -1523,7 +1523,7 @@ io.on('connection', async (socket) => {
         if (typeof cb !== 'function') return;
         if (!socket.username) return needLogin(cb);
         try {
-            const l = await Listing.find({ status: 'active' }).sort({ createdAt: -1 }).limit(150);
+            const l = await Listing.find({ status: 'active' }).sort({ createdAt: -1 }).limit(2000);
             cb({ success: true, fee: MARKET_FEE, siteSell: SITE_SELL, listings: l.filter(x => !frozenUsers.has(x.seller)).map(x => ({ id: String(x._id), seller: x.seller, cardId: x.cardId, price: x.price })) });
         } catch (e) { console.error('market_list:', e); cb({ success: false }); }
     });
@@ -1534,8 +1534,6 @@ io.on('connection', async (socket) => {
         if (!CARD_RARITY[id]) return reply({ success: false, message: 'Böyle bir kart yok.' });
         if (!(price >= 1 && price <= MARKET_MAX_PRICE)) return reply({ success: false, message: 'Fiyat 1 ile ' + MARKET_MAX_PRICE + ' arası olmalı.' });
         try {
-            const mine = await Listing.countDocuments({ seller: socket.username, status: 'active' });
-            if (mine >= MARKET_MAX_LISTINGS) return reply({ success: false, message: 'En fazla ' + MARKET_MAX_LISTINGS + ' ilanın olabilir.' });
             const r = await UserSession.findOneAndUpdate(
                 { username: socket.username, ['cards.' + id]: { $gte: 2 } },            // sadece fazla kopya satılır
                 { $inc: { ['cards.' + id]: -1 } }, { new: true });
