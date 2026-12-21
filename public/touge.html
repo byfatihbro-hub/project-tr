@@ -764,7 +764,7 @@ function updatePlayer(dt) {
   if (state === 'countdown') inp = { steer:0, brake:false, drift:false };
 
   // direksiyon yumuşatma
-  P.steer += (inp.steer - P.steer) * Math.min(1, 9*dt);
+  if (inp === input) {const _d=inp.steer-P.steer,_r=!inp.steer?5:(P.steer*inp.steer<0?6:2.7),_m=_r*dt;P.steer+=Math.abs(_d)<_m?_d:(_d>0?_m:-_m)} else P.steer += (inp.steer - P.steer) * Math.min(1, 9*dt);
   const sp = P.speed / REF;
   const seg = segAt(T, P.z);
 
@@ -1021,38 +1021,25 @@ function drawCar(cx, by, w, card, o) {
   const h = w * (card.tall ? 0.78 : 0.56);
   ctx.save();
   ctx.translate(cx, by); if (o.tilt) ctx.rotate(o.tilt);
-  // 🚗 KAYMA: gövde yola göre döndüğünde arkası savrulur, YAN YÜZ (kapılar, camlar, tekerler) görünür
-  const yv = o.yaw || 0, ay = Math.min(1, Math.abs(yv)), cosY = Math.cos(ay), sinY = Math.sin(ay), TLT = .13;
-  const Ln = w * 1.4, sdx = Ln * sinY, sdy = -Ln * cosY * TLT;
-  // gölge
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(Math.sign(yv)*sdx*.5, sdy*.35, w*0.55*cosY + Ln*.5*sinY, h*0.09 + Math.abs(sdy)*.12, 0, 0, 7); ctx.fill();
-  if (ay > .03) {
-    if (yv < 0) ctx.scale(-1, 1);
-    const xr = w*.5*cosY, sh = w*.5*sinY*TLT;                       // arka yüzün görünen yan kenarı (ekran)
-    const P = (zf, yy) => [xr + sdx*zf, yy*(1 - .2*zf) + sh + sdy*zf];          // yan yüzde nokta: zf = arkadan öne 0..1, yy = yükseklik (arka yüz koordinatı)
-    const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); };
-    const sideCol = shade(card.body, -22), cabCol = shade(card.body, -45);
-    const bt = -h*.62, bb = -h*.16, ct = -h*(card.tall ? 1.0 : .98);
-    // tekerler (yan yüzün arkasında kalan lastik gövdesi)
-    ctx.fillStyle = '#0a0b10';
-    [.18, .80].forEach(zf => { const c = P(zf, -h*.17), rx = Math.max(w*.02, w*.1*cosY + w*.02), ry = h*.19; ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, ry, 0, 0, 7); ctx.fill(); });
-    // alt gövde + kabin yan yüzleri
-    poly([P(0, bb), P(1, bb), P(1, bt), P(0, bt)], sideCol);
-    poly([P(.20, bt), P(.30, ct), P(.66, ct), P(.80, bt)], cabCol);
-    // camlar
-    const gl2 = ctx.createLinearGradient(0, P(.5, ct)[1], 0, P(.5, bt)[1]); gl2.addColorStop(0, '#0c1a3a'); gl2.addColorStop(1, '#1b3566');
-    poly([P(.245, bt - h*.02), P(.325, ct + h*.05), P(.47, ct + h*.05), P(.47, bt - h*.02)], gl2);
-    poly([P(.50, bt - h*.02), P(.50, ct + h*.05), P(.635, ct + h*.05), P(.745, bt - h*.02)], gl2);
-    // kapı çizgileri + kol + aksan şerit + ön far
-    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = Math.max(1, w*.006);
-    [.48, .26, .70].forEach((zf, i) => { const a = P(zf, i ? bt : bt - h*.01), b = P(zf, bb - h*.02); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); });
-    poly([P(0, -h*.40), P(1, -h*.40), P(1, -h*.355), P(0, -h*.355)], card.acc);
-    poly([P(.94, -h*.52), P(1, -h*.52), P(1, -h*.44), P(.94, -h*.44)], 'rgba(255,245,200,.95)');
-    if (o.brake) poly([P(0, -h*.52), P(.04, -h*.52), P(.04, -h*.42), P(0, -h*.42)], '#ff2a2a');
-    // ön tekerin yan yüzü
-    ctx.fillStyle = '#15171f'; [.18, .80].forEach(zf => { const c = P(zf, -h*.17); ctx.beginPath(); ctx.ellipse(c[0], c[1], Math.max(w*.015, w*.06*cosY), h*.13, 0, 0, 7); ctx.fill(); });
-    ctx.transform(cosY, sinY*TLT, 0, 1, 0, 0);                      // arka yüz: daralır ve eğilir
+  if (card.id === 'mondial_drift_l') {   // 🏍️ motosiklet (arkadan): ince lastik, sürücü, kask
+    const bw = w * 0.34, bh = w * 0.62;
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 0, bw*0.9, bh*0.07, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0a0b10'; ctx.fillRect(-bw*0.16, -bh*0.42, bw*0.32, bh*0.42);
+    ctx.fillStyle = '#6b7080'; ctx.fillRect(-bw*0.04, -bh*0.40, bw*0.08, bh*0.32);
+    ctx.fillStyle = card.body; ctx.beginPath(); ctx.moveTo(-bw*0.34, -bh*0.42); ctx.lineTo(bw*0.34, -bh*0.42); ctx.lineTo(bw*0.22, -bh*0.66); ctx.lineTo(-bw*0.22, -bh*0.66); ctx.closePath(); ctx.fill();
+    const tl = o.brake ? '#ff2a2a' : '#8a1620';
+    if (o.brake) { const g = ctx.createRadialGradient(0,-bh*0.5,2,0,-bh*0.5,bw); g.addColorStop(0,'rgba(255,40,40,.5)'); g.addColorStop(1,'rgba(255,40,40,0)'); ctx.fillStyle=g; ctx.fillRect(-bw,-bh*0.9,bw*2,bh*0.8); }
+    ctx.fillStyle = tl; ctx.fillRect(-bw*0.2, -bh*0.6, bw*0.4, bh*0.06);
+    ctx.fillStyle = '#16181f'; ctx.beginPath(); ctx.moveTo(-bw*0.3, -bh*0.62); ctx.lineTo(bw*0.3, -bh*0.62); ctx.lineTo(bw*0.24, -bh*0.98); ctx.lineTo(-bw*0.24, -bh*0.98); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#20232e'; ctx.fillRect(-bw*0.52, -bh*0.95, bw*0.2, bh*0.06); ctx.fillRect(bw*0.32, -bh*0.95, bw*0.2, bh*0.06);
+    ctx.fillStyle = '#e9e9f0'; ctx.beginPath(); ctx.arc(0, -bh*1.08, bw*0.2, 0, 7); ctx.fill();
+    ctx.fillStyle = card.body; ctx.fillRect(-bw*0.2, -bh*1.12, bw*0.4, bh*0.04);
+    ctx.fillStyle = '#9aa0ad'; ctx.fillRect(bw*0.12, -bh*0.18, bw*0.22, bh*0.07);
+    ctx.restore(); return;
   }
+  if (o.yaw) ctx.transform(1, 0, -Math.max(-.5,Math.min(.5,o.yaw))*0.34, 1, 0, 0);   // kayarken arka savrulur
+  // gölge
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 0, w*0.55, h*0.09, 0, 0, 7); ctx.fill();
   // tekerler
   ctx.fillStyle = '#0a0b10';
   const ww = w*0.17, wh = h*0.36;
@@ -1074,6 +1061,13 @@ function drawCar(cx, by, w, card, o) {
   ctx.fillStyle = card.acc; ctx.fillRect(-w*0.5, -h*0.40, w, h*0.045);
   // spoyler (hızlı arabalar)
   if (!card.tall && RARITY[card.rarity].order >= 3) { ctx.fillStyle = shade(card.body,-55); ctx.fillRect(-w*0.42, -h*1.03, w*0.84, h*0.06); ctx.fillRect(-w*0.34, -h*0.99, w*0.05, h*0.1); ctx.fillRect(w*0.29, -h*0.99, w*0.05, h*0.1); }
+  // kayma: dış yanda dar yan panel + tekerlek (yan yüz hafifçe görünür)
+  if (o.yaw && Math.abs(o.yaw) > .06) {
+    const sg = o.yaw > 0 ? 1 : -1, sl = w * .16 * Math.min(1, Math.abs(o.yaw) * 1.7);
+    ctx.fillStyle = shade(card.body, -48); ctx.beginPath(); ctx.moveTo(sg*w*.5, -h*.62); ctx.lineTo(sg*(w*.5+sl), -h*.55); ctx.lineTo(sg*(w*.5+sl*.9), -h*.2); ctx.lineTo(sg*w*.5, -h*.16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(14,26,52,.9)'; ctx.beginPath(); ctx.moveTo(sg*w*.43, -h*.60); ctx.lineTo(sg*(w*.43+sl*.8), -h*.7); ctx.lineTo(sg*(w*.43+sl*.8), -h*.9); ctx.lineTo(sg*w*.3, -h*.96); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0a0b10'; ctx.beginPath(); ctx.ellipse(sg*(w*.5+sl*.55), -wh*.5, sl*.5, wh*.5, 0, 0, 7); ctx.fill();
+  }
   // stop lambaları
   const tl = o.brake ? '#ff2a2a' : '#8a1620';
   if (o.brake) { const g = ctx.createRadialGradient(0,-h*0.45,2,0,-h*0.45,w*0.7); g.addColorStop(0,'rgba(255,40,40,.5)'); g.addColorStop(1,'rgba(255,40,40,0)'); ctx.fillStyle=g; ctx.fillRect(-w*0.7,-h*0.9,w*1.4,h*0.9); }
@@ -1205,7 +1199,7 @@ function render(dt) {
   const carY = HOR + (1/CAM_H) * CAM_H * H/2 * 1;
   const bounce = Math.sin(raceTime*38)*Math.min(2, P.speed/REF*1.6);
   smokeDraw(carW, carY);
-  drawCar(W/2 + Math.sign(P.yaw)*carW*Math.min(.45, Math.abs(P.yaw))*.28, carY - H*0.012 + bounce, carW, P.card, { tilt: P.steer*0.03, yaw: P.yaw*0.85, brake: P.brakeOn });
+  drawCar(W/2, carY - H*0.012 + bounce, carW, P.card, { tilt: P.angle*0.5, yaw: P.yaw, brake: P.brakeOn });
   if (P.boost > 0) { // egzoz alevi
     ctx.globalCompositeOperation='lighter';
     const fg = ctx.createRadialGradient(W/2, carY - H*0.04, 2, W/2, carY - H*0.04, carW*0.7);

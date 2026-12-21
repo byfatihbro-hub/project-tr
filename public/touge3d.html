@@ -184,7 +184,7 @@ function drawMenu(){var b=$('cars');b.innerHTML='';CARS.forEach(function(c){var 
 drawMenu();
 // ---------- oyun durumu ----------
 var T=null,state='menu',timeT=0,cdT=0,low=false,player,rival,cam,flash=0,shake=0,msgT=0,finT=0,keys={},touch={l:0,r:0,b:0,n:0};
-function mkCar(c,isP){return{s:0,x:isP?-1.6:1.6,vx:0,v:0,vmax:c.vmax,accT:c.acc_t,grip:c.grip,nit:1,boost:0,steer:0,yaw:0,wob:0,hit:0,fin:0,col:c.col}}
+function mkCar(c,isP){return{s:0,x:isP?-1.6:1.6,vx:0,v:0,vmax:c.vmax,accT:c.acc_t,grip:c.grip,nit:1,boost:0,steer:0,isP:!!isP,yaw:0,wob:0,hit:0,fin:0,col:c.col}}
 function start(){low=$('lowGfx').checked;if(!world||world.low!==low){world=buildWorld(low);world.low=low}
  carMesh=buildCar(selCar.col,selCar.acc);var rc=CARS[(CARS.indexOf(selCar)+1)%3];rivMesh=buildCar([.85,.85,.9],[.1,.1,.12]);
  player=mkCar(selCar,true);rival=mkCar({vmax:selCar.vmax*1.0,acc_t:4.6,grip:1,col:[.85,.85,.9]},false);rival.vmax=52;
@@ -200,7 +200,7 @@ function step(c,dt,ctl,ai){
    var xt=clamp(-curveAt(c.s+10*SEG)*.28*(ctl.lane||1)+ (ctl.off||0),-3.4,3.4);
    var need=kap*c.v*c.v*.55; steer=clamp((need+2.2*(xt-c.x)-2.6*c.vx)/(14*c.grip),-1,1);
  }
- c.steer+=(steer-c.steer)*Math.min(1,dt*9);
+ if(c.isP&&!AUTO&&state!=='fin'){const _d=steer-c.steer,_r=!steer?5:(c.steer*steer<0?6:2.7),_m=_r*dt;c.steer+=Math.abs(_d)<_m?_d:(_d>0?_m:-_m)} else c.steer+=(steer-c.steer)*Math.min(1,dt*9);
  var ax=-kap*c.v*c.v*.55+c.steer*14*c.grip*Math.min(1,c.v/10);
  c.vx+=ax*dt;c.vx*=Math.max(0,1-2.3*dt);c.x+=c.vx*dt;
  var vm=c.vmax*(c.boost>0?1.07:1);

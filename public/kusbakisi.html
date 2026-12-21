@@ -396,7 +396,7 @@ function stepCar(c, dt, inp) {
   const sp = Math.abs(vf);
   c.drift = !!inp.drift && sp > ph.max * .3;
   const spN = clamp(sp / (ph.max * .3), 0, 1), hiPen = 1 - .38 * clamp(sp / ph.max, 0, 1);
-  c.steer += (inp.steer - c.steer) * Math.min(1, 9*dt);
+  if (!c.ai) {const _d=inp.steer-c.steer,_r=!inp.steer?5:(c.steer*inp.steer<0?6:2.7),_m=_r*dt;c.steer+=Math.abs(_d)<_m?_d:(_d>0?_m:-_m)} else c.steer += (inp.steer - c.steer) * Math.min(1, 9*dt);
   c.a += c.steer * (c.drift ? 3.6 : 3.0) * spN * hiPen * dt * (vf < 0 ? -1 : 1);
   fx = Math.cos(c.a); fy = Math.sin(c.a);
   const rx = -fy, ry = fx;
@@ -673,6 +673,20 @@ function setCam(ox, oy) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.translate(
 function hash2(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function carShape(c, isMe, T) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a + (c.drift ? c.steer * .18 : 0));
+  if (c.card.id === 'mondial_drift_l') {   // 🏍️ motosiklet: ince gövde + sürücü (araba çizilmez)
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; roundRect(-22, -6, 46, 16, 6); ctx.fill();
+    ctx.fillStyle = '#0c0c10'; roundRect(-25, -3, 13, 6, 3); ctx.fill(); roundRect(11, -3, 13, 6, 3); ctx.fill();
+    ctx.fillStyle = c.card.body; roundRect(-16, -4, 32, 8, 4); ctx.fill(); roundRect(2, -5, 14, 10, 4); ctx.fill();
+    ctx.fillStyle = c.card.acc; ctx.fillRect(-6, -2, 8, 4);
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(11, -11); ctx.lineTo(11, 11); ctx.stroke();
+    ctx.fillStyle = '#20232e'; ctx.beginPath(); ctx.ellipse(-3, 0, 8, 7, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#e8e8ee'; ctx.beginPath(); ctx.arc(5, 0, 5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff6b0'; ctx.fillRect(24, -2, 3, 4);
+    ctx.fillStyle = (inpBrakeLight(c)) ? '#ff6070' : '#c81d2c'; ctx.fillRect(-26, -2, 3, 4);
+    if (c.boost > 0) { ctx.fillStyle = 'rgba(80,210,255,.85)'; ctx.beginPath(); ctx.moveTo(-26, -3); ctx.lineTo(-58 - Math.random() * 20, 0); ctx.lineTo(-26, 3); ctx.fill(); }
+    if (isMe) { ctx.strokeStyle = '#2fe08a'; ctx.lineWidth = 3; roundRect(-29, -13, 58, 26, 10); ctx.stroke(); }
+    ctx.restore(); return;
+  }
   ctx.fillStyle = 'rgba(0,0,0,.32)'; roundRect(-23, -11, 50, 30, 8); ctx.fill();
   ctx.fillStyle = '#111'; [[-16, -17], [12, -17], [-16, 12], [12, 12]].forEach(w => { roundRect(w[0], w[1], 12, 6, 2); ctx.fill(); });
   const col = c.card.body, acc = c.card.acc;
