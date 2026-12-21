@@ -1742,7 +1742,40 @@ io.on('connection', async (socket) => {
     });
     socket.on('voice_leave', () => { voiceLeave(socket); });
 
+    // ===================== 🏔️ 3D SERBEST SÜRÜŞ (arkadaşlarla) =====================
+    // Sunucu sadece konum yayar; puan/kart vermez (hile yüzeyi yok).
+    const D3_MAPS = { bolu: 1, tekirler: 1, aksaklar: 1 };
+    const d3Leave = () => {
+        if (socket.d3room) { socket.to(socket.d3room).emit('d3_gone', { id: socket.id }); socket.leave(socket.d3room); socket.d3room = null; }
+    };
+    socket.on('d3_join', (d, cb) => {
+        if (!socket.username) return needLogin(cb);
+        const map = d && D3_MAPS[d.map] ? d.map : 'bolu';
+        d3Leave();
+        const room = 'd3_' + map; socket.d3room = room; socket.join(room);
+        socket.d3info = { id: socket.id, name: socket.username, car: String((d && d.car) || '').slice(0, 40), col: String((d && d.col) || '').slice(0, 9) };
+        const room_s = io.sockets.adapter.rooms.get(room), others = [];
+        if (room_s) room_s.forEach(sid => { const o = io.sockets.sockets.get(sid); if (o && o.id !== socket.id && o.d3info) others.push(o.d3info); });
+        socket.to(room).emit('d3_here', socket.d3info);
+        if (typeof cb === 'function') cb({ success: true, me: socket.id, others });
+    });
+    socket.on('d3_state', (d) => {
+        if (!socket.d3room || !d) return;
+        const now = Date.now(); if (socket.d3t && now - socket.d3t < 45) return; socket.d3t = now;   // en çok ~22 Hz
+        const n = (v, m) => { v = Number(v); return isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0; };
+        socket.volatile.to(socket.d3room).emit('d3_state', { id: socket.id, s: n(d.s, 1e6), x: n(d.x, 40), v: n(d.v, 140), yw: n(d.yw, 3), st: n(d.st, 1), b: d.b ? 1 : 0, r: d.r ? 1 : 0 });
+    });
+    socket.on('d3_say', (d) => {
+        if (!socket.d3room || !socket.username) return;
+        const now = Date.now(); if (socket.d3say && now - socket.d3say < 1500) return; socket.d3say = now;
+        const t = String((d && d.t) || '').replace(/[<>]/g, '').trim().slice(0, 60); if (!t || hasBadWord(t)) return;
+        io.to(socket.d3room).emit('d3_say', { id: socket.id, name: socket.username, t });
+    });
+    socket.on('d3_horn', () => { if (socket.d3room) socket.to(socket.d3room).emit('d3_horn', { id: socket.id }); });
+    socket.on('d3_leave', d3Leave);
+
     socket.on('disconnect', async () => {
+        d3Leave();
         onlineCleanup();
         voiceLeave(socket);
         if (socket.username) {
