@@ -1744,7 +1744,7 @@ io.on('connection', async (socket) => {
 
     // ===================== 🏔️ 3D SERBEST SÜRÜŞ (arkadaşlarla) =====================
     // Sunucu sadece konum yayar; puan/kart vermez (hile yüzeyi yok).
-    const D3_MAPS = { bolu: 1, tekirler: 1, aksaklar: 1 };
+    const D3_MAPS = { bolu: 1, tekirler: 1, aksaklar: 1, acik: 1 };
     const d3Leave = () => {
         if (socket.d3room) { socket.to(socket.d3room).emit('d3_gone', { id: socket.id }); socket.leave(socket.d3room); socket.d3room = null; }
     };
@@ -1763,7 +1763,7 @@ io.on('connection', async (socket) => {
         if (!socket.d3room || !d) return;
         const now = Date.now(); if (socket.d3t && now - socket.d3t < 45) return; socket.d3t = now;   // en çok ~22 Hz
         const n = (v, m) => { v = Number(v); return isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0; };
-        socket.volatile.to(socket.d3room).emit('d3_state', { id: socket.id, s: n(d.s, 1e6), x: n(d.x, 40), v: n(d.v, 140), yw: n(d.yw, 3), st: n(d.st, 1), b: d.b ? 1 : 0, r: d.r ? 1 : 0 });
+        socket.volatile.to(socket.d3room).emit('d3_state', { id: socket.id, s: n(d.s, 1e6), x: n(d.x, 40), v: n(d.v, 140), yw: n(d.yw, 3), st: n(d.st, 1), b: d.b ? 1 : 0, r: d.r ? 1 : 0, px: n(d.px, 1e5), pz: n(d.pz, 1e5), ps: n(d.ps, 20), vf: n(d.vf, 140), vl: n(d.vl, 140) });
     });
     socket.on('d3_say', (d) => {
         if (!socket.d3room || !socket.username) return;
