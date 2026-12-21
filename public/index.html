@@ -258,6 +258,7 @@
             </div>
             <div class="nav-item" onclick="openLbModal()" style="background: rgba(255, 215, 0, 0.15); border-color: #ffd54a;"><span>🏆 Haftalık Sıralama</span></div>
             <div class="nav-item" onclick="location.href='/touge3d.html'" style="background: rgba(120, 90, 255, 0.2); border-color: #8a6bff;"><span>🏎️ Touge 3D (Deneme)</span></div>
+            <div class="nav-item" onclick="location.href='/bolu3d.html'" style="background: rgba(255, 170, 40, 0.18); border-color: #ffb52e;"><span>🏔️ Bolu 3D (Arkadaşlarla)</span></div>
             <div class="nav-item" onclick="location.href='/kusbakisi.html'" style="background: rgba(255, 150, 60, 0.2); border-color: #ff9a3c;"><span>🏔️ Kuşbakışı Touge</span></div>
   <div class="nav-item" onclick="location.href='/touge.html'" style="background: rgba(80, 170, 255, 0.2); border-color: #50aaff;">
                 <span>❄️ Kış Touge (Yarış)</span>
@@ -612,6 +613,20 @@
         let isRecording = false;
 
         const socket = io();
+        // 🔌 Bağlantı kopup geri gelince (telefon uyku, Render uyanma) oturumu sessizce yeniden aç; yoksa kart/puan sunucuya yazılmaz
+        let __everConnected = false;
+        socket.on('connect', () => {
+            if (!__everConnected) { __everConnected = true; return; }
+            if (!myUsername) return;
+            let tok = ''; try { tok = localStorage.getItem('project_tr_token') || ''; } catch (e) {}
+            socket.emit('set-username', { username: myUsername, avatar: myAvatar, token: tok }, (response) => {
+                if (!response || !response.success) return;
+                myPoints = response.points; myInventory = response.inventory;
+                try { document.getElementById('myPointsBadge').textContent = myPoints; } catch (e) {}
+                if (window.__onLogin) window.__onLogin(response);
+                socket.emit('switch_room', currentRoom);
+            });
+        });
         const standardSound = new Audio('https://actions.google.com/sounds/v1/water/water_drop.ogg');
         const mentionSound = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
 
