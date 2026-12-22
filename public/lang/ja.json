@@ -1,0 +1,10 @@
+{
+ "_meta": {
+  "code": "ja",
+  "name": "日本語",
+  "complete": false,
+  "note": "Not translated yet. Add Turkish->target pairs under strings."
+ },
+ "strings": {},
+ "patterns": []
+}

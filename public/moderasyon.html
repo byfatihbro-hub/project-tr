@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project TR – Moderasyon</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#10141c;color:#e8ecf4}
+header{padding:12px 14px;background:#1a2030;position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header b{flex:1 1 100%}
+button{background:#2b3550;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px}
+button.on{background:#3b7cff}button.red{background:#c0392b}button.grn{background:#1e8e5a}
+.card{margin:10px;padding:12px;border-radius:12px;background:#1a2030;border-left:5px solid #667}
+.card.u{border-color:#ff3b3b}.card.s3{border-color:#ff9f1c}.card.s2{border-color:#f1c40f}
+.t{white-space:pre-wrap;background:#0d1118;padding:8px;border-radius:8px;margin:6px 0;word-break:break-word}
+small{color:#9aa4b8}.ctx{font-size:12px;color:#9aa4b8;margin:4px 0}
+#msg{padding:10px;color:#9aa4b8}
+input{background:#0d1118;color:#fff;border:1px solid #334;border-radius:8px;padding:8px}
+</style></head><body>
+<header><b>🛡️ Moderasyon paneli <small id="role"></small></b>
+<button data-f="pending" class="on">Bekleyen</button><button data-f="urgent">🚨 Acil</button><button data-f="all">Tümü</button>
+<button id="bSec" style="display:none">IP/Güvenlik</button><button id="bAud" style="display:none">Erişim denetimi</button><button id="bVer">Bütünlük</button><button id="bAI">AI kullanım</button></header>
+<div id="msg">Bağlanıyor…</div><div id="list"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+var s=io(),role='none',filt='pending',E=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+function msg(t){document.getElementById('msg').textContent=t||''}
+function login(){var u='',t='';try{u=localStorage.getItem('project_tr_username')||'';t=localStorage.getItem('project_tr_token')||''}catch(e){}
+ if(!u){msg('Önce ana sitede giriş yapmalısın.');return}
+ s.emit('set-username',{username:u,token:t},function(r){if(!r||!r.success){msg('Giriş olmadı: '+((r&&r.message)||''));return}
+  s.emit('mod_whoami',function(w){role=w&&w.role||'none';document.getElementById('role').textContent='('+u+' · '+role+')';
+   if(role==='none'){msg('Bu sayfa sadece yetkili yöneticiler içindir.');return}
+   if(role==='owner'){document.getElementById('bSec').style.display='';document.getElementById('bAud').style.display=''}
+   load()})})}
+s.on('connect',login);
+s.on('mod_alert',function(a){if(a&&a.urgent){try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}msg('🚨 Yeni acil olay: '+a.cat+' ('+a.user+')');load()}});
+function load(){var q={limit:100};if(filt==='pending')q.status='pending';if(filt==='urgent')q.urgent=true;
+ s.emit('mod_list',q,function(r){if(!r||!r.ok){msg('Yetkisiz veya hata');return}msg(r.rows.length+' kayıt');draw(r.rows)})}
+function draw(rows){var h='';rows.forEach(function(r){
+ var cx=(r.context||[]).map(function(c){return '<div>'+E(c.user)+': '+E(c.text)+'</div>'}).join('');
+ var hs=(r.history||[]).map(function(x){return '<div>• '+new Date(x.ts).toLocaleString('tr')+' – '+E(x.by||'')+' – '+E(x.action)+(x.note?' – '+E(x.note):'')+'</div>'}).join('');
+ h+='<div class="card '+(r.urgent?'u':'s'+r.sev)+'"><b>'+E(r.cat)+'</b> · şiddet '+r.sev+(r.urgent?' · 🚨ACİL':'')+' · <small>'+E(r.status)+'</small><br><small>'+E(r.user)+' · '+new Date(r.ts).toLocaleString('tr')+' · oda: '+E(r.room)+' · kaynak: '+E(r.source)+(r.reporter?' · raporlayan: '+E(r.reporter):'')+'</small>'
+ +'<div class="t">'+E(r.text)+'</div><small>Otomatik işlem: '+E(r.action)+' · Gerekçe: '+E(r.why)+'</small>'
+ +(cx?'<div class="ctx"><b>Bağlam:</b>'+cx+'</div>':'')+'<div class="ctx"><b>Geçmiş:</b>'+hs+'</div>'
+ +'<div><button class="grn" onclick="dec(\''+r.id+'\',\'dismiss\')">Yanlış alarm (kısıtı kaldır)</button> <button onclick="dec(\''+r.id+'\',\'uphold\')">Onayla</button> <button onclick="dec(\''+r.id+'\',\'restrict\')">Kısıtla…</button> <button onclick="dec(\''+r.id+'\',\'unrestrict\')">Kısıtı kaldır</button> <button class="red" onclick="dec(\''+r.id+'\',\'escalate\')">Yükselt</button> <button onclick="inc(\''+r.id+'\')">Olay raporu</button>'
+ +(role==='owner'?' <button class="red" onclick="dec(\''+r.id+'\',\'ban\')">Kalıcı kapat</button> <button onclick="dec(\''+r.id+'\',\'unban\')">Kapatmayı kaldır</button>':'')+'</div></div>'});
+ document.getElementById('list').innerHTML=h||'<div id="msg">Kayıt yok</div>'}
+function dec(id,a){var note=prompt('Gerekçe / not (kalıcı kapatma için zorunlu):','')||'';var m=0;if(a==='restrict'){m=parseInt(prompt('Kaç dakika? (örn 60, 1440=1 gün)','60'),10)||60}
+ s.emit('mod_decide',{id:id,action:a,note:note,minutes:m},function(r){msg(r&&r.ok?'Kaydedildi: '+r.status:'Hata: '+((r&&r.error)||''));load()})}
+function inc(id){s.emit('mod_incident',id,function(r){if(!r||!r.ok){msg('Rapor alınamadı');return}var b=new Blob([JSON.stringify(r.report,null,2)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='olay-raporu-'+id+'.json';a.click();msg('Olay raporu indirildi. Otomatik ihbar YAPILMADI; başvuru kararı sorumlu yetişkin/hukuk danışmanına aittir.')})}
+document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){filt=b.dataset.f;document.querySelectorAll('[data-f]').forEach(function(x){x.className=x===b?'on':''});load()}});
+document.getElementById('bSec').onclick=function(){s.emit('mod_seclog',{limit:150},function(r){if(!r||!r.ok){msg('Yetkisiz');return}msg('Saklama: '+r.days+' gün. '+r.note);document.getElementById('list').innerHTML='<div class="card"><div class="t">'+r.rows.map(function(x){return E(new Date(x.ts).toLocaleString('tr')+' | '+x.kind+' | '+x.user+' | '+x.ip+' | '+x.src)}).join('\n')+'</div></div>'})};
+document.getElementById('bAud').onclick=function(){s.emit('mod_audit',{},function(r){if(!r||!r.ok){msg('Yetkisiz');return}msg('Kim hangi kayda eriştti');document.getElementById('list').innerHTML='<div class="card"><div class="t">'+r.rows.map(function(x){return E(new Date(x.ts).toLocaleString('tr')+' | '+x.admin+' ('+x.role+') | '+x.action+' | '+x.detail)}).join('\n')+'</div></div>'})};
+document.getElementById('bVer').onclick=function(){s.emit('mod_verify',{},function(r){msg(r&&r.ok?'Kontrol edilen: '+r.checked+' · bozulan kayıt: '+r.tamperedRecords+' · kopuk bağlantı: '+r.brokenLinks+'. '+r.note:'Yetkisiz')})};
+document.getElementById('bAI').onclick=function(){s.emit('mod_ai_report',function(r){if(!r||!r.ok){msg('Yetkisiz');return}var x=r.report;msg('AI: '+(x.enabled?'açık':'KAPALI')+' · Gemini:'+(x.gemini?'var':'yok')+' Groq:'+(x.groq?'var':'yok')+' · bugün '+x.usedToday+'/'+x.globalLimit+' · kullanıcı limiti '+x.userLimit);document.getElementById('list').innerHTML='<div class="card"><div class="t">'+E(JSON.stringify(x,null,2))+'</div></div>'})};
+</script></body></html>

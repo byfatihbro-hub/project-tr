@@ -1,0 +1,25 @@
+{
+ "default": "tr",
+ "languages": [
+  {
+   "code": "tr",
+   "name": "Türkçe",
+   "ready": true
+  },
+  {
+   "code": "en",
+   "name": "English",
+   "ready": true
+  },
+  {
+   "code": "ja",
+   "name": "日本語",
+   "ready": false
+  },
+  {
+   "code": "de",
+   "name": "Deutsch",
+   "ready": false
+  }
+ ]
+}

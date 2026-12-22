@@ -222,6 +222,7 @@
         #tradeBanner { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:5000; background:#1d2a44; border:2px solid #4facfe; border-radius:12px; padding:10px 14px; color:#fff; font-size:13px; display:none; box-shadow:0 6px 24px rgba(0,0,0,.6); cursor:pointer; }
         .stb { position:absolute; top:3px; left:3px; font-size:11px; background:rgba(0,0,0,.65); border-radius:8px; padding:1px 5px; }
 </style>
+<script src="/i18n.js"></script>
 </head>
 <body>
     <!-- ❄️ Kar Yağışı Canvas Arka Planı -->
@@ -1606,6 +1607,15 @@
         }
 
         function togglePin(msgId) { socket.emit('toggle_pin', msgId); }
+        // 🚩 Kullanıcı raporu (moderasyon kuyruğuna gider; mesaj otomatik silinmez)
+        function reportMessage(msgId) {
+            const opts = [['hakaret','Hakaret / taciz'],['tehdit','Tehdit / şantaj'],['cinsel','Cinsel içerik / taciz'],['cocuk','Çocuk güvenliği'],['uyusturucu','Uyuşturucu'],['spam','Spam / dolandırıcılık'],['kisisel','Kişisel bilgi paylaşımı'],['diger','Diğer']];
+            const pick = prompt('Raporlama sebebi (numara yaz):\n' + opts.map((o, i) => (i + 1) + ' - ' + o[1]).join('\n'), '1');
+            const n = parseInt(pick, 10); if (!(n >= 1 && n <= opts.length)) return;
+            socket.emit('report_message', { msgId: msgId, reason: opts[n - 1][0] }, (r) => { alert((r && r.message) || 'Rapor gönderilemedi.'); });
+        }
+        socket.on('profile_rejected', (d) => { alert((d && d.message) || 'Bu içerik kabul edilmedi.'); });
+        socket.on('banned_notice', (d) => { alert((d && d.message) || 'Hesabın kapatıldı.'); });
 
         function updatePinnedBar() {
             const bar = document.getElementById('pinnedBar');
@@ -1701,7 +1711,7 @@
             let replyHtml = '';
             if (msg.replyTo && msg.replyTo.text) {
                 replyHtml = `
-                    <div class="quoted-box">
+                    <div class="quoted-box" data-noi18n>
                         <div class="q-user">${escapeHtml(msg.replyTo.user)}</div>
                         <div style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${escapeHtml(msg.replyTo.text)}</div>
                     </div>
@@ -1713,6 +1723,7 @@
             
             const replyAction = `<button type="button" onclick="prepareReply('${escapeHtml(msg.user).replace(/'/g, "\\'")}', ${msg._id ? `'${msg._id}'` : 'null'}, '${msg.audioBase64 ? '🎙️ Sesli Mesaj' : escapeHtml(msg.text).replace(/'/g, "\\'")}')">💬 Yanıtla</button>`;
             const pinAction = amIAdmin && msg._id ? `<button type="button" onclick="togglePin('${msg._id}')">${msg.pinned ? '📍 Sabiti Kaldır' : '📌 Sabitle'}</button>` : '';
+            const reportAction = (msg._id && msg.user !== myUsername && !String(msg.user).startsWith('🤖')) ? `<button type="button" onclick="reportMessage('${msg._id}')">🚩 Raporla</button>` : '';
             const deleteAction = amIAdmin && msg._id ? `<button type="button" onclick="deleteMessage('${msg._id}')" style="color: #ff4757; font-weight: bold;">🗑️ Mesajı Sil</button>` : '';
             
             const optionsMenuHtml = `
@@ -1721,6 +1732,7 @@
                     <div class="msg-options-menu">
                         ${replyAction}
                         ${pinAction}
+                        ${reportAction}
                         ${deleteAction}
                     </div>
                 </div>
@@ -1739,11 +1751,11 @@
                     ${!isOutgoing ? avatarHtml : ''}
                     <div style="flex: 1; min-width: 0;">
                         <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 15px;">
-                            <span class="username" style="margin: 0; font-weight: bold; font-size: 12px; color: #d1f8ff;">${escapeHtml(msg.user)}</span>
+                            <span data-noi18n class="username" style="margin: 0; font-weight: bold; font-size: 12px; color: #d1f8ff;">${escapeHtml(msg.user)}</span>
                             <span class="time" style="margin: 0; font-size: 10px; opacity: 0.8; display: flex; align-items: center;">${timeStr} ${optionsMenuHtml}</span>
                         </div>
                         ${replyHtml}
-                        ${msg.isBattle ? battleCardHtml : `<div style="line-height: 1.4; font-size: 14px;">${formattedText} ${audioHtml}</div>`}
+                        ${msg.isBattle ? battleCardHtml : `<div data-noi18n style="line-height: 1.4; font-size: 14px;">${formattedText} ${audioHtml}</div>`}
                     </div>
                     ${isOutgoing ? avatarHtml : ''}
                 </div>
