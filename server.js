@@ -360,29 +360,8 @@ const cleanPts = (v) => { const n = Math.floor(Number(v)); return n > 0 ? Math.m
 const negMap = (m) => { const o = {}; Object.keys(m).forEach(k => o[k] = -m[k]); return o; };
 
 // ===================== 🤖 YAPAY ZEKA BOTLARI (Claude API) =====================
-const AI_KEY = process.env.ANTHROPIC_API_KEY || '';
-const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
-const AI_USER_DAILY = 40, AI_GLOBAL_DAILY = 600;
-const aiUse = { day: '', global: 0, users: {} };
-function aiAllowed(user) {
-    const d = trDay();
-    if (aiUse.day !== d) { aiUse.day = d; aiUse.global = 0; aiUse.users = {}; }
-    if (aiUse.global >= AI_GLOBAL_DAILY) return 'Bugünlük yapay zeka limiti doldu, yarın tekrar dene.';
-    if ((aiUse.users[user] || 0) >= AI_USER_DAILY) return 'Bugünlük yapay zeka hakkın doldu (günde ' + AI_USER_DAILY + ').';
-    aiUse.global++; aiUse.users[user] = (aiUse.users[user] || 0) + 1;
-    return '';
-}
-async function callClaude(system, messages, maxTokens) {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens || 350, system: system, messages: messages }),
-        signal: AbortSignal.timeout(25000)
-    });
-    if (!r.ok) throw new Error('AI ' + r.status);
-    const j = await r.json();
-    return (j.content || []).map(b => b.text || '').join('').trim();
-}
+// Gemini (birincil) + Groq (yedek). Anahtarlar sadece Render ortam değişkenlerinde. Detay: aiproviders.js
+const AIP = require('./aiproviders')({ trDay });
 const CHAT_SYSTEM = 'Sen "Project TR" adlı arkadaş grubu sitesinin sohbet botusun. Türkçe, samimi, kısa (en fazla 3-4 cümle) konuş. Site: araba kartları, Kış Touge yarışları, garaj, sandık açma. Argo kullanabilirsin ama küfür, nefret, cinsel içerik ve tehlikeli talimat verme. Emin olmadığın şeyi uydurma.';
 const RESEARCH_SYSTEM = 'Sen bir araştırma asistanısın. Türkçe, net ve doğru cevap ver (en fazla 6 cümle). Kaynak metin verilmişse ona dayan; yoksa genel bilginle cevapla ve emin olmadığın yerleri belirt. Uydurma bilgi verme. Zararlı talimat verme.';
 const chatMem = {};   // kullanıcı -> { t, msgs: [] }
@@ -472,6 +451,9 @@ function modAdminCommand(socket, text) {
     else { st.mutedUntil = 0; st.warns = []; botPost(room, BOT.mod, target + ' kullanıcısının susturması kaldırıldı.'); }
     return true;
 }
+
+// 🛡️ Gelişmiş moderasyon (moderation.js): sunucu tarafı, API'siz, hata olursa mesaj yayınlanmaz
+const MOD = require('./moderation')({ io, mongoose, UserSession, Message, getAdmins: () => groupSettings.admins, botPost, botWhisper, BOT, canAccessRoom });
 
 // 🎲 OyunBot
 const GAME_CARS = [['Toyota AE86', 190], ['Honda Civic EK9', 220], ['Nissan Silvia S15', 250], ['Mazda RX-7 FD', 260], ['Subaru Impreza WRX STI', 255], ['Mitsubishi Lancer Evo IX', 250], ['Nissan Skyline GT-R R34', 275], ['Toyota Supra A80', 285], ['Porsche 911 Carrera', 295], ['BMW M3 E46', 250], ['BMW M3 E92', 250], ['Renault Clio Williams', 215], ['Fiat 131 Abarth', 190], ['Ford Focus ST', 248], ['Renault Megane RS', 255], ['Ford Escort Cosworth', 230], ['Lamborghini Aventador', 350], ['Ferrari F40', 324], ['McLaren F1', 386], ['Bugatti Veyron', 407], ['Koenigsegg Jesko', 480], ['Tofaş Şahin', 150], ['Fiat Doğan', 150], ['Volkswagen Golf GTI Mk1', 180]];
@@ -708,34 +690,34 @@ async function smartReply(who, text, room, auto) {
     return pickOne(['"' + raw.slice(0, 30) + '" ne demek tam anlayamadım 🤔', 'Bunu bilmiyorum ama öğrenebilirim!', 'Hmm, bunu daha önce konuşmadık.']) + (tip ? ' Bana /öğret soru = cevap yazarak öğretebilirsin.' : '');
 }
 async function aiChat(socket, room, who, text, auto) {
-    if (!AI_KEY) {          // anahtar yoksa ücretsiz hazır-cevap modu
+    if (!AIP.configured() || auto) {          // anahtar yoksa VEYA otomatik (komutsuz) mesajsa: ücretsiz hazır-cevap modu, ASLA LLM çağrısı yok
         const now = Date.now();
         if (auto && now - (autoChatRate[who] || 0) < 4000) return;
         autoChatRate[who] = now;
         const out = await smartReply(who, text, room, auto);
         return botPost(room, BOT.chat, out);
     }
-    const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.chat, lim);
     const mem = chatMem[who] && Date.now() - chatMem[who].t < 30 * 60000 ? chatMem[who] : (chatMem[who] = { t: 0, msgs: [] });
     mem.msgs.push({ role: 'user', content: who + ': ' + text.slice(0, 500) }); mem.msgs = mem.msgs.slice(-8);
     while (mem.msgs.length && mem.msgs[0].role !== 'user') mem.msgs.shift();
     try {
-        const out = await callClaude(CHAT_SYSTEM, mem.msgs, 300);
-        mem.msgs.push({ role: 'assistant', content: out }); mem.t = Date.now();
-        await botPost(room, BOT.chat, out || '...');
+        const res = await AIP.ask(who, CHAT_SYSTEM, mem.msgs, 300);
+        if (!res.ok) { mem.msgs.pop(); return botWhisper(socket, BOT.chat, res.message); }
+        mem.msgs.push({ role: 'assistant', content: res.text }); mem.t = Date.now();
+        await botPost(room, BOT.chat, (res.text || '...') + ' ⟨' + (res.provider === 'gemini' ? 'Gemini' : 'Groq') + '⟩');
     } catch (e) { console.error('AI sohbet hatası:', e.message); mem.msgs.pop(); botWhisper(socket, BOT.chat, 'Şu an cevap veremiyorum, biraz sonra tekrar dene.'); }
 }
 async function aiResearch(socket, room, who, q) {
     const wiki = await wikiLookup(q);
-    if (!AI_KEY) {
+    if (!AIP.configured()) {
         if (!wiki) return botPost(room, BOT.research, '🔎 "' + q + '" için Vikipedi\'de bir şey bulamadım.');
         return botPost(room, BOT.research, '🔎 ' + wiki.title + ': ' + wiki.extract.slice(0, 600) + (wiki.url ? ' (' + wiki.url + ')' : ''));
     }
-    const lim = aiAllowed(who); if (lim) return botWhisper(socket, BOT.research, lim);
     try {
         const ctx = wiki ? 'Kaynak (Vikipedi - ' + wiki.title + '): ' + wiki.extract + '\n\n' : 'Kaynak bulunamadı, genel bilginle cevapla ve bunu belirt.\n\n';
-        const out = await callClaude(RESEARCH_SYSTEM, [{ role: 'user', content: ctx + 'Soru/konu: ' + q.slice(0, 300) }], 500);
-        await botPost(room, BOT.research, '🔎 ' + out + (wiki && wiki.url ? ' (Kaynak: ' + wiki.url + ')' : ''));
+        const res = await AIP.ask(who, RESEARCH_SYSTEM, [{ role: 'user', content: ctx + 'Soru/konu: ' + q.slice(0, 300) }], 500);
+        if (!res.ok) return botWhisper(socket, BOT.research, res.message);
+        await botPost(room, BOT.research, '🔎 ' + res.text + (wiki && wiki.url ? ' (Kaynak: ' + wiki.url + ')' : '') + ' ⟨' + (res.provider === 'gemini' ? 'Gemini' : 'Groq') + '⟩');
     } catch (e) { console.error('AI araştırma hatası:', e.message); botWhisper(socket, BOT.research, 'Araştırma şu an yapılamadı, biraz sonra tekrar dene.'); }
 }
 
@@ -790,6 +772,8 @@ io.on('connection', async (socket) => {
     console.log('Project TR hattına bağlandılar! 🚗');
     
     socket.emit('group_settings', groupSettings);
+    MOD.attach(socket);
+    socket.on('mod_ai_report', async (cb) => { try { if (!['admin', 'owner'].includes(await MOD.roleOf(socket))) return typeof cb === 'function' && cb({ ok: false, error: 'yetkisiz' }); if (typeof cb === 'function') cb({ ok: true, report: AIP.report() }); } catch (e) { if (typeof cb === 'function') cb({ ok: false }); } });
     broadcastGroups();
     broadcastActiveUsers();
 
@@ -813,6 +797,7 @@ io.on('connection', async (socket) => {
         if (isBotName(username) || username.length > 30) {
             return callback({ success: false, message: "Bu isim kullanılamaz." });
         }
+        if (await MOD.isBanned(username)) return callback({ success: false, message: 'Bu hesap kapatılmış. İtiraz için yönetici ile iletişime geç.' });
         const pass = (data && typeof data === 'object' && typeof data.password === 'string') ? data.password : '';
         const tok = (data && typeof data === 'object' && typeof data.token === 'string') ? data.token : '';
         let issuedToken = '', wasFrozen = false;
@@ -821,6 +806,7 @@ io.on('connection', async (socket) => {
             let isNewUser = false;
             let user = await UserSession.findOne({ username: username });
             if (!user) {
+                { const pc = await MOD.profileCheck(socket, 'username', username); if (!pc.ok) return callback({ success: false, message: pc.message }); }
                 if (pass.length < 4 || pass.length > 64) return callback({ success: false, needPassword: 'new', message: 'Yeni hesap için en az 4 karakterlik bir şifre belirle.' });
                 const salt = _crypto.randomBytes(16).toString('hex');
                 user = new UserSession({
@@ -838,7 +824,7 @@ io.on('connection', async (socket) => {
                 if (user.passHash) {
                     const tokOk = !!tok && (user.tokens || []).includes(sha(tok));
                     if (!tokOk) {
-                        if (!checkPass(user, pass)) { if (pass) loginFail(username); return callback({ success: false, needPassword: 'login', message: pass ? 'Şifre yanlış.' : 'Bu hesabın şifresi var, şifreni yaz.' }); }
+                        if (!checkPass(user, pass)) { if (pass) { loginFail(username); MOD.secLog('login_fail', socket, username); } return callback({ success: false, needPassword: 'login', message: pass ? 'Şifre yanlış.' : 'Bu hesabın şifresi var, şifreni yaz.' }); }
                         issuedToken = newToken(user);
                     }
                 }
@@ -850,6 +836,7 @@ io.on('connection', async (socket) => {
             }
 
             socket.username = username;
+            MOD.secLog('login', socket, username);
             callback({ success: true, cards: cleanCards(user.cards), stars: user.stars || {}, cardsMigrated: !!user.cardsMigrated, points: user.points, inventory: user.inventory, tougeCleared: user.tougeCleared || 0, eventCleared: user.eventCleared || 0, kusCleared: user.kusCleared || 0, mods: modsFull(user), streak: user.streak || 0, event: eventState(), equippedBg: user.equippedBg || '', token: issuedToken || undefined, needSetPassword: !user.passHash });
             broadcastActiveUsers();
             sendGroupsTo(socket);
@@ -1206,6 +1193,7 @@ io.on('connection', async (socket) => {
         if (!socket.username) return reply({ success: false, message: 'Önce giriş yapmalısın.' });
         const name = String(groupName || '').replace(/\s+/g, ' ').trim().slice(0, 30);
         if (name.length < 2) return reply({ success: false, message: 'Grup adı en az 2 harf olmalı.' });
+        { const pc = await MOD.profileCheck(socket, 'groupname', name); if (!pc.ok) return reply({ success: false, message: pc.message }); }
         const now = Date.now();
         if (now - (groupRate[socket.username] || 0) < 5000) return reply({ success: false, message: 'Biraz yavaş kanka, birkaç saniye bekle.' });
         try {
@@ -1247,6 +1235,8 @@ io.on('connection', async (socket) => {
     socket.on('update_avatar', async (avatarUrl) => {
         if (socket.username) {
             try {
+                if (typeof avatarUrl !== 'string' || avatarUrl.length > 400000) return;
+                const pc = await MOD.profileCheck(socket, 'avatar', avatarUrl); if (!pc.ok) return socket.emit('profile_rejected', { field: 'avatar', message: pc.message });
                 await UserSession.updateOne({ username: socket.username }, { avatar: avatarUrl });
                 broadcastActiveUsers();
             } catch (err) {
@@ -1344,6 +1334,7 @@ io.on('connection', async (socket) => {
             if (isBotName(String(data.user || '').trim())) return;
             const room0 = data.roomId || socket.currentRoom || 'global';
             if (rawText && modAdminCommand(socket, rawText)) return;
+            if (!(await MOD.check(socket, socket.username || String(data.user || '').trim(), rawText, room0))) return;   // gelişmiş moderasyon (hata = yayınlama)
             if (!moderate(socket, socket.username || String(data.user || '').trim(), rawText, room0)) return;
             const cleanUser = data.user ? data.user.trim() : '';
             const userSession = await UserSession.findOne({ username: cleanUser });
@@ -1765,10 +1756,12 @@ io.on('connection', async (socket) => {
         const n = (v, m) => { v = Number(v); return isFinite(v) ? Math.max(-m, Math.min(m, v)) : 0; };
         socket.volatile.to(socket.d3room).emit('d3_state', { id: socket.id, s: n(d.s, 1e6), x: n(d.x, 40), v: n(d.v, 140), yw: n(d.yw, 3), st: n(d.st, 1), b: d.b ? 1 : 0, r: d.r ? 1 : 0, px: n(d.px, 1e5), pz: n(d.pz, 1e5), ps: n(d.ps, 20), vf: n(d.vf, 140), vl: n(d.vl, 140) });
     });
-    socket.on('d3_say', (d) => {
+    socket.on('d3_say', async (d) => {
         if (!socket.d3room || !socket.username) return;
         const now = Date.now(); if (socket.d3say && now - socket.d3say < 1500) return; socket.d3say = now;
         const t = String((d && d.t) || '').replace(/[<>]/g, '').trim().slice(0, 60); if (!t || hasBadWord(t)) return;
+        if (!(await MOD.checkQuick(socket, t))) return;
+        if (!socket.d3room) return;
         io.to(socket.d3room).emit('d3_say', { id: socket.id, name: socket.username, t });
     });
     socket.on('d3_horn', () => { if (socket.d3room) socket.to(socket.d3room).emit('d3_horn', { id: socket.id }); });
