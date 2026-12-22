@@ -1744,7 +1744,7 @@ io.on('connection', async (socket) => {
 
     // ===================== 🏔️ 3D SERBEST SÜRÜŞ (arkadaşlarla) =====================
     // Sunucu sadece konum yayar; puan/kart vermez (hile yüzeyi yok).
-    const D3_MAPS = { bolu: 1, tekirler: 1, aksaklar: 1, acik: 1 };
+    const D3_MAPS = { bolu: 1, tekirler: 1, aksaklar: 1, acik: 1, boluacik: 1 };
     const d3Leave = () => {
         if (socket.d3room) { socket.to(socket.d3room).emit('d3_gone', { id: socket.id }); socket.leave(socket.d3room); socket.d3room = null; }
     };
@@ -1772,6 +1772,17 @@ io.on('connection', async (socket) => {
         io.to(socket.d3room).emit('d3_say', { id: socket.id, name: socket.username, t });
     });
     socket.on('d3_horn', () => { if (socket.d3room) socket.to(socket.d3room).emit('d3_horn', { id: socket.id }); });
+    socket.on('d3_refuel', async (d, cb) => {
+        const reply = (o) => { if (typeof cb === 'function') cb(o); };
+        if (!socket.username) return reply({ success: false, message: 'Giriş yapmamışsın.' });
+        const now = Date.now(); if (socket.d3rf && now - socket.d3rf < 4000) return reply({ success: false, message: 'Biraz bekle.' }); socket.d3rf = now;
+        const cost = d && d.kind === 'gas' ? 5 : 10;   // benzinlik 5 puan, başka yerde 10 puan
+        try {
+            const r = await adjustUser(socket.username, { points: -cost });
+            if (!r) return reply({ success: false, message: 'Yetersiz puan kanka!' });
+            reply({ success: true, cost, points: r.points });
+        } catch (err) { console.error('d3_refuel hatası:', err); reply({ success: false, message: 'Hata oluştu.' }); }
+    });
     socket.on('d3_leave', d3Leave);
 
     socket.on('disconnect', async () => {
