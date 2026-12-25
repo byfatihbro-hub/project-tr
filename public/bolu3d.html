@@ -928,7 +928,7 @@ function tswSteer(){
  return m;
 }
 function tswSwf(a){
- var c=Math.cos(a),s=Math.sin(a);
+ var c=Math.cos(-a),s=Math.sin(-a);
  return mul(mul(trans(-.36,.85,-.32),rotX(-.38)),new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]));
 }
 function tswNeedle(len,col){
@@ -1352,7 +1352,7 @@ function buildTorosSW(card){
  mTail.text5('TOROS',.36,.804,2.114,.018,chrome,.22);
  // Gömülü siyah plaka yuvası & TR plaka
  tswRBox(mTail,0,.612,2.124,.62,.158,.022,.010,dark);
- tswPlate(mTail,1,2.134,.610,'55 NE 424');
+ tswPlate(mTail,1,2.134,.610,'81 JTM 14');
  // Bagaj kapağı üst tutamak & çift plaka lambası
  tswRBox(mHandles,0,.702,2.136,.32,.034,.044,.010,trim);
  [-1,1].forEach(function(sg){
@@ -1505,7 +1505,7 @@ function buildTorosSW(card){
   tswBox(ml,sg*.50,.315,sz-.020,.095,.048,.010,[1,.96,.80],0,1);
  });
  // Ön plaka (ayrı plakalık konsolunda)
- tswPlate(mFrontBumper,-1,-2.018,.318,'55 NE 424');
+ tswPlate(mFrontBumper,-1,-2.018,.318,'81 JTM 14');
 
  // ================= 6. ARKA: DETAYLI ÇOK KATMANLI 3D DİKEY TOROS STOP KÜMELERİ (mTaillights) =================
  [-1,1].forEach(function(sg){
