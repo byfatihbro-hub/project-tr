@@ -2421,17 +2421,32 @@ function buildCitroenC3(card){
 
  // BÜYÜK, DİKEY, DOLGUN 2005 C3 ARKA STOP KÜMELERİ (y=0.47 .. y=1.24, arka cam boyunca yükselen, yana saran büyük 3D küme!)
  [-1,1].forEach(function(sg){
-  // Stop kümesi yüzey fonksiyonu: u ∈ [0..1] (iç bagaj kenarı -> dış yan çamurluk), v ∈ [0..1] (alt tampon üstü -> üst tavan direği)
+  // Stop kümesi yüzey fonksiyonu: gövde arka köşesini (cR) ve arka cam hattını dışarıdan temizce sarar (gövdeye gömülme YOK!)
   function tlPt(u, v, extraZ){
-   var y = lerp(.475, 1.235, v);
-   // Genişlik: altta çok geniş (~0.29 m), üstte arka cam boyunca zarifçe daralır (~0.11 m)
-   var xIn  = lerp(.485, .515, Math.pow(v, .9));
-   var xOut = lerp(.795, .645, Math.pow(v, 1.15));
-   var x = sg * lerp(xIn, xOut, u);
-   // Arka (+z) profili: altta 1.885'ten üstte 1.595'e arka cam eğimini takip eder, dışa doğru (u->1) yana kıvrılır!
-   var zBase = lerp(1.885, 1.595, v) - Math.pow(u, 1.75) * lerp(.195, .105, v);
-   var bulge = Math.sin(u*Math.PI) * .036 + (extraZ||0);
-   return [x + sg*bulge*.35, y, zBase + bulge];
+   var y = lerp(.475, 1.225, v);
+   var xIn, xOut, zBack, zSide;
+   if(y <= .94){
+    var xbR = c3SideX(1.72, y);
+    var tLo = (y - .475)/(.94 - .475);
+    xIn   = lerp(.525, .555, tLo);
+    xOut  = xbR + .018;
+    zBack = lerp(1.888, 1.862, tLo*tLo);
+    zSide = lerp(1.705, 1.665, tLo);
+   }else{
+    var tHi = (y - .94)/(1.225 - .94);
+    var xbR94 = c3SideX(1.72, .94);
+    xIn   = lerp(.555, .515, tHi);
+    xOut  = lerp(xbR94 + .018, .635, tHi);
+    zBack = lerp(1.862, 1.605, tHi);
+    zSide = lerp(1.665, 1.485, tHi);
+   }
+   // Eliptik yay (sin/cos) ile arka köşe cR'yi kesmeden dışarıdan sarar
+   var ang = u * (Math.PI * .5);
+   var sa = Math.sin(ang), ca = Math.cos(ang);
+   var x = lerp(xIn, xOut, sa);
+   var z = lerp(zSide, zBack, ca);
+   var bulge = Math.sin(u*Math.PI) * .022 + (extraZ||0);
+   return [sg*(x + sa*bulge), y, z + ca*bulge];
   }
   // 1. Koyu siyah dış stop gövdesi / conta (tüm kümenin etrafında net çerçeve)
   var rimB=[], rimT=[], rimIn=[], rimOut=[];
@@ -2679,7 +2694,7 @@ function buildCitroenC3(card){
  o.tempf=c3Tempf;
  o.wips=[wL,wR,wB];
  o.wipf=c3WipMat;
- o.cockpit={x:-.35,y:1.15,z:.14};
+ o.cockpit={x:-.35,y:1.24,z:.12};
  return o;
 }
 
