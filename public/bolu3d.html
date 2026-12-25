@@ -178,7 +178,7 @@ const CARDS = [
   { id:'byd_seal', name:'BYD Seal', rarity:'limited', body:'#9ec3e8', acc:'#222' },
   { id:'renault_9_broadway', name:'Renault 9 Broadway', rarity:'normal', body:'#c9c4b8', acc:'#333' },
   { id:'bugatti_chiron_ss', name:'Bugatti Chiron Super Sport 300+', rarity:'limited', body:'#2b2b30', acc:'#ff7a1a' },
-  { id:'citroen_c3_2005', name:'Citroën C3 (2005)', rarity:'normal', body:'#a8c0e0', acc:'#333' },
+  { id:'citroen_c3_2005', name:'Citroën C3 (2005)', rarity:'normal', body:'#a61c2c', acc:'#222' },
   { id:'corvette_c6_z06', name:'Corvette C6 Z06', rarity:'limited', body:'#d02a2a', acc:'#222' },
   { id:'dodge_viper_gts', name:'Dodge Viper GTS', rarity:'limited', body:'#1f4fc0', acc:'#eee' },
   { id:'mondial_drift_l', name:'Mondial 125 Drift L', rarity:'normal', body:'#d02a2a', acc:'#222' },
@@ -722,7 +722,8 @@ var TSWF={
  'M':'10001,11011,10101,10101,10001,10001,10001','N':'10001,11001,10101,10011,10001,10001,10001',
  'O':'01110,10001,10001,10001,10001,10001,01110','R':'11110,10001,10001,11110,10100,10010,10001',
  'S':'01111,10000,10000,01110,00001,00001,11110','T':'11111,00100,00100,00100,00100,00100,00100',
- 'U':'10001,10001,10001,10001,10001,10001,01110','W':'10001,10001,10001,10101,10101,11011,10001'
+ 'U':'10001,10001,10001,10001,10001,10001,01110','W':'10001,10001,10001,10101,10101,11011,10001',
+ 'C':'01110,10001,10000,10000,10000,10001,01110','G':'01110,10001,10000,10111,10001,10001,01110','I':'01110,00100,00100,00100,00100,00100,01110'
 };
 function tswT(m,a,b,c,col,em,out){
  var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
@@ -1758,6 +1759,930 @@ function buildTorosSW(card){
  return o;
 }
 
+
+// ===== CITROËN C3 (2005 Mk1) — YUVARLAK BOMBELİ BURUN + BÜYÜK DİKEY STOPLAR + 5 KOLLU JANT + 2 TONLU KOKPİT =====
+function c3BeltY(z){
+ if(z<-.82){
+  var t=clamp((-.82-z)/1.06,0,1);
+  return .905 - .110*t - .095*t*t;
+ }
+ if(z>.96){
+  var u=clamp((z-.96)/.86,0,1);
+  return .925 + .030*u - .015*u*u;
+ }
+ return .905 + .020*clamp((z+.82)/1.78,0,1);
+}
+function c3BotY(z){
+ var y=.230;
+ if(z>1.42){var t=clamp((z-1.42)/.46,0,1); y+=.076*t*t}
+ if(z<-1.44){var t2=clamp((-1.44-z)/.46,0,1); y+=.052*t2*t2}
+ return y;
+}
+function c3HalfW(z){
+ // 2005 C3'ün yumuşak, fıçı/yumurta formlu plan genişliği (düz kenar yerine baştan sona hafif kavisli)
+ var w = .835 - .018 * Math.pow((z - .10)/1.45, 2);
+ if(z<-.95){var t=clamp((-.95-z)/.95,0,1); w -= .095*t*t + .075*t*t*t*t}
+ if(z>1.00){var t2=clamp((z-1.00)/.88,0,1); w -= .088*t2*t2 + .068*t2*t2*t2*t2}
+ return w;
+}
+function c3SideX(z,y){
+ var hw=c3HalfW(z), by=c3BeltY(z), bo=c3BotY(z);
+ var u=clamp((y-bo)/Math.max(.08,by-bo),0,1);
+ // Dengeli, hafif yuvarlak 2005 C3 kapı/gövde kesiti (abartılı yan bombe azaltıldı)
+ var barrel = Math.sin(u*Math.PI)*.038 - Math.pow(1-u,2.0)*.048 - Math.pow(u,2.2)*.042;
+ // Ön (-1.22) ve arka (+1.24) çamurluk kemerlerinde dengeli yuvarlak C3 çamurluk formu
+ var df=Math.hypot(z - (-1.22), (y - .295)*.90);
+ var dr=Math.hypot(z - 1.24, (y - .295)*.90);
+ var archF = Math.exp(-Math.pow((df - .39)/.135, 2)) * .032;
+ var archR = Math.exp(-Math.pow((dr - .39)/.145, 2)) * .036;
+ // Tekerlek üstü hafif omuz dolgunluğu
+ var haunchF = Math.exp(-Math.pow((z + 1.22)/.42, 2)) * Math.sin(u*Math.PI) * .012;
+ var haunchR = Math.exp(-Math.pow((z - 1.24)/.46, 2)) * Math.sin(u*Math.PI) * .015;
+ return hw + barrel + archF + archR + haunchF + haunchR;
+}
+function c3RoofY(z){
+ var u=(z - .34)/1.10;
+ return 1.555 - .155*u*u - .038*u*u*u*u;
+}
+function c3RoofHalfW(z){
+ var u=(z - .32)/1.12;
+ return .585 - .065*u*u;
+}
+function c3PaintShade(p,nx,ny,nz){
+ var y=p[1], z=p[2];
+ var by=c3BeltY(z), bo=c3BotY(z);
+ var u=clamp((y-bo)/Math.max(.08,by-bo),0,1);
+ var hGrad = 0.79 + 0.28*clamp((y-0.22)/1.32,0,1);
+ var sky   = 0.84 + 0.28*clamp(ny,-0.7,1);
+ var belly = 1.0 + 0.11*Math.sin(u*Math.PI);
+ var wrap  = 1.0 - 0.05*Math.abs(nz)*(1-clamp(ny,0,1));
+ return clamp(hGrad*sky*belly*wrap, 0.62, 1.24);
+}
+// 3D krom Citroën Çift V (Şevron) logosu (emissive opsiyonlu, net görünür)
+function c3Chevron(m,cx,cy,cz,w,h,d,col,out,em){
+ var dz=out[2]<0?-1:1, e=em||0;
+ [0, h*.94].forEach(function(dy){
+  var y0=cy+dy-h*.46, yPeak=y0+h*.78, th=h*.36;
+  tswQ(m,[cx-w,y0,cz],[cx,yPeak,cz],[cx,yPeak+th,cz],[cx-w,y0+th,cz],col,e,out);
+  tswQ(m,[cx-w,y0,cz+dz*d],[cx,yPeak,cz+dz*d],[cx,yPeak+th,cz+dz*d],[cx-w,y0+th,cz+dz*d],col,e,out);
+  tswQ(m,[cx,yPeak,cz],[cx+w,y0,cz],[cx+w,y0+th,cz],[cx,yPeak+th,cz],col,e,out);
+  tswQ(m,[cx,yPeak,cz+dz*d],[cx+w,y0,cz+dz*d],[cx+w,y0+th,cz+dz*d],[cx,yPeak+th,cz+dz*d],col,e,out);
+  tswQ(m,[cx-w,y0+th,cz],[cx,yPeak+th,cz],[cx,yPeak+th,cz+dz*d],[cx-w,y0+th,cz+dz*d],col,e,[0,1,0]);
+  tswQ(m,[cx,yPeak+th,cz],[cx+w,y0+th,cz],[cx+w,y0+th,cz+dz*d],[cx,yPeak+th,cz+dz*d],col,e,[0,1,0]);
+ });
+}
+// Bombeli lastik yan duvarı (wr=0.295 m)
+function c3Tyre(m,mir,ox,oy,oz){
+ var s=mir?-1:1, N=36;
+ var pts=[
+  [-.082,.166],[-.094,.192],[-.103,.224],[-.101,.256],[-.090,.278],[-.072,.291],[-.046,.295],
+  [ .046,.295],[ .072,.291],[ .090,.278],[ .101,.256],[ .103,.224],[ .094,.192],[ .082,.166]
+ ];
+ for(var i=0;i<N;i++){
+  var a=i/N*6.2832,b=(i+1)/N*6.2832,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+  var treadCol=(i&1)?[.024,.024,.028]:[.048,.048,.054];
+  var wallCol=[.036,.038,.042];
+  for(var k=0;k<pts.length-1;k++){
+   var p=pts[k],q=pts[k+1],dx=q[0]-p[0],dr=q[1]-p[1],nx=dr,nr=-dx,xm=(p[0]+q[0])/2,rm=(p[1]+q[1])/2;
+   if(nx*xm+nr*(rm-.23)<0){nx=-nx;nr=-nr}
+   var cc=(k===6)?treadCol:((k===2||k===10)?[.044,.046,.050]:wallCol);
+   tswQ(m,[ox+s*p[0],oy+ca*p[1],oz+sa*p[1]],[ox+s*p[0],oy+cb*p[1],oz+sb*p[1]],[ox+s*q[0],oy+cb*q[1],oz+sb*q[1]],[ox+s*q[0],oy+ca*q[1],oz+sa*q[1]],cc,0,[s*nx,(ca+cb)/2*nr,(sa+sb)/2*nr]);
+  }
+ }
+}
+// ORİJİNAL 2005 C3 ÇOK KOLLU (18 İNCE KANATÇIKLI) JANT KAPAĞI (fotoğraftaki gibi!)
+function c3Hub(m,mir,ox,oy,oz){
+ var s=mir?-1:1, N=36, out=[s,0,0];
+ function P(x,r,a){return [ox+s*x,oy+Math.cos(a)*r,oz+Math.sin(a)*r]}
+ function ring(x0,r0,x1,r1,col){for(var i=0;i<N;i++){var A=i/N*6.2832,B=(i+1)/N*6.2832;tswQ(m,P(x0,r0,A),P(x0,r0,B),P(x1,r1,B),P(x1,r1,A),col,0,out)}}
+ var drum=[.026,.026,.030], rim=[.86,.88,.92], cap=[.80,.82,.86], hi=[.92,.94,.97], slot=[.16,.17,.20];
+ // Derin koyu jant tamburu
+ for(var i=0;i<N;i++){var A=i/N*6.2832,B=(i+1)/N*6.2832;tswT(m,P(.044,0,0),P(.044,.174,A),P(.044,.174,B),drum,0,out)}
+ // Dış parlak jant çemberi
+ ring(.076,.174,.090,.166,rim);
+ ring(.090,.166,.094,.156,cap);
+ // 18 adet ince gümüş jant kapağı kanatçığı + aralarda koyu yarıklar (fotoğraftaki çok kollu C3 kapağı!)
+ var NS=18;
+ for(var k=0;k<NS;k++){
+  var a0=k/NS*6.2832, a1=(k+1)/NS*6.2832, am=(a0+a1)/2, wSp=(a1-a0)*.58;
+  // Gümüş kanatçık (dıştan içe hafif bombeli)
+  tswQ(m,P(.104,.054,am-wSp*.42),P(.104,.054,am+wSp*.42),P(.095,.158,am+wSp*.52),P(.095,.158,am-wSp*.52),hi,0,out);
+  // Aradaki koyu oyuk
+  tswQ(m,P(.088,.062,am+wSp*.42),P(.088,.062,a1),P(.086,.154,a1),P(.086,.154,am+wSp*.52),slot,0,out);
+  tswQ(m,P(.088,.062,a0),P(.088,.062,am-wSp*.42),P(.086,.154,am-wSp*.52),P(.086,.154,a0),slot,0,out);
+ }
+ // Orta hafif bombeli göbek + ince halka
+ ring(.098,.064,.108,.044,cap);
+ for(var j=0;j<N;j++){var A2=j/N*6.2832,B2=(j+1)/N*6.2832;tswT(m,P(.114,0,0),P(.108,.044,A2),P(.108,.044,B2),hi,0,out)}
+}
+var c3WM={};
+function c3WheelMesh(mir){var k=mir?'L':'R';if(c3WM[k])return c3WM[k];var m=new Mesh();c3Tyre(m,mir,0,0,0);c3Hub(m,mir,0,0,0);return c3WM[k]=upload(m)}
+
+// 3 KOLLU CİTROËN C3 DİREKSİYONU (ortasında koyu madalyon üzerinde belirgin parlak krom çift V logosu!)
+function c3Steer(){
+ var m=new Mesh(),Rr=.175,tr=.0165,NN=32,NT=8,col=[.12,.125,.135],pad=[.20,.21,.23],chr=[.98,.99,1.0];
+ var grid=[];
+ for(var i=0;i<=NN;i++){
+  var a=i/NN*6.2832, row=[];
+  for(var j=0;j<=NT;j++){var u=j/NT*6.2832;row.push([Math.cos(a)*(Rr+Math.cos(u)*tr),Math.sin(a)*(Rr+Math.cos(u)*tr),Math.sin(u)*tr])}
+  grid.push(row);
+ }
+ tswSurf(m,grid,col,0,false);
+ // 3 kol (sol, sağ, alt)
+ tswRBox(m,0,-.006,-.004,.332,.048,.026,.010,col);
+ tswRBox(m,0,-.090,-.002,.060,.140,.024,.012,col);
+ // Airbag göbeği + koyu kontrast madalyon + parlak krom halka
+ tswRBox(m,0,-.006,.010,.144,.128,.034,.024,pad);
+ tswDisc(m,0,-.006,.030,.068,pad,0,[0,0,1],22);
+ tswDisc(m,0,-.006,.032,.048,[.07,.075,.085],0,[0,0,1],22);
+ tswRing(m,0,-.006,.033,.046,.052,chr,0,[0,0,1],22);
+ // Belirgin 3D parlak krom ÇİFT V logosu (madalyonun tam ortasında, net parlar)
+ c3Chevron(m,0,-.018,.035,.034,.026,.009,chr,[0,0,1],.55);
+ return m;
+}
+function c3Swf(a){
+ var c=Math.cos(-a), s=Math.sin(-a);
+ return mul(mul(trans(-.35,.965,-.24),rotX(-.32)),new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]));
+}
+// Direksiyon arkasındaki yarım daire analog devir ibresi & dijital ekran işaretçileri
+function c3Rpmf(rpm){
+ var f=clamp(rpm,0,1), ang=1.35 - f*2.70;
+ var c=Math.cos(ang), s=Math.sin(ang);
+ return mul(trans(-.35,1.002,-.450),new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]));
+}
+function c3Spdf(kmh){
+ var f=clamp(kmh/180,0,1);
+ return trans(-.35 - .040 + f*.080, 1.028, -.449);
+}
+function c3Fuelf(fl){
+ var f=clamp(fl,0,1);
+ return trans(-.260, .992 + f*.046, -.449);
+}
+function c3Tempf(t){
+ var f=clamp(t,0,1);
+ return trans(-.440, .992 + f*.046, -.449);
+}
+
+function buildCitroenC3(card){
+ var mBody=new Mesh(), mHood=new Mesh(), mFendF=new Mesh(), mFendR=new Mesh(), mDoors=new Mesh();
+ var mRoof=new Mesh(), mTail=new Mesh(), mFrontBumper=new Mesh(), mRearBumper=new Mesh();
+ var mGrille=new Mesh(), mHeadlights=new Mesh(), mTaillights=new Mesh(), mMirrors=new Mesh();
+ var mHandles=new Mesh(), mTrim=new Mesh(), mInt=new Mesh();
+ var ml=new Mesh(), mBrk=new Mesh(), mRev=new Mesh(), mSigL=new Mesh(), mSigR=new Mesh(), mHb=new Mesh();
+ var gWind=new Mesh(), gRear=new Mesh(), gSide=new Mesh();
+
+ var body=hexc(card.body||'#a61c2c');
+ var trim=[.055,.058,.065], rubber=[.035,.036,.042], dark=[.020,.020,.024];
+ var chrome=[.94,.95,.98], silver=[.80,.82,.86];
+ var dashDark=[.28,.30,.33], dashMid=[.38,.40,.44], dashLight=[.74,.76,.80], headliner=[.78,.78,.75];
+ var seatGrey=[.68,.70,.73], seatDark=[.52,.54,.58];
+ var amber=[.90,.46,.08], amberOn=[1,.65,.10], redOff=[.68,.06,.06], redPark=[.92,.10,.10], redBrk=[1,.14,.12];
+ var glassC=[.13,.21,.26];
+
+ var zf=-1.22, zr=1.24, wx=.715, wr=.295, ar=.350;
+
+ function archBottomY(z){
+  var y=c3BotY(z);
+  var df=Math.abs(z-zf); if(df<ar) y=Math.max(y, wr + Math.sqrt(Math.max(0,ar*ar-df*df)));
+  var dr=Math.abs(z-zr); if(dr<ar) y=Math.max(y, wr + Math.sqrt(Math.max(0,ar*ar-dr*dr)));
+  return y;
+ }
+ // Tek parça yumuşak yan gövde + üst omuz geçişi (keskin kırık çizgi yok!)
+ var sideUs=[0,.06,.13,.21,.30,.40,.50,.60,.70,.79,.87,.94,1.0];
+ function buildSidePanel(target, sg, zs, col){
+  var grid=[];
+  for(var zi=0;zi<zs.length;zi++){
+   var z=zs[zi], y0=archBottomY(z), y1=c3BeltY(z), row=[];
+   for(var yi=0;yi<sideUs.length;yi++){
+    var y=lerp(y0,y1,sideUs[yi]);
+    row.push([sg*c3SideX(z,y), y, z]);
+   }
+   // Üst omuzu aynı sürekli loft yüzeyine yumuşak kavisle ekle (sıfır keskin kenar!)
+   var xo=Math.abs(c3SideX(z,y1)), xi=c3HalfW(z)-.056;
+   row.push([sg*lerp(xo,xi,.28), y1+.014, z]);
+   row.push([sg*lerp(xo,xi,.62), y1+.022, z]);
+   row.push([sg*xi,              y1+.015, z]);
+   grid.push(row);
+  }
+  tswSurf(target,grid,col,0,sg<0,c3PaintShade);
+ }
+ function addSeam(sg, z){
+  var pts=[], y0=archBottomY(z)+.012, y1=c3BeltY(z)+.004;
+  for(var k=0;k<=10;k++){var y=lerp(y0,y1,k/10); pts.push([sg*(c3SideX(z,y)+.0035), y, z])}
+  tswTube(mHandles,pts,.0045,.0045,6,dark);
+ }
+ // Dengeli, temiz ve yuvarlak 2005 C3 çamurluk kemeri dudağı (abartısız taşkınlık)
+ function addWheelArchFlare(target, sg, wz){
+  var fGrid=[], NAng=24;
+  for(var k=0;k<=NAng;k++){
+   var ang=(-0.06 + (k/NAng)*1.12)*Math.PI;
+   var zz=wz - Math.cos(ang)*ar, yy=wr + Math.sin(ang)*ar;
+   var yBot=c3BotY(zz); if(yy<yBot) yy=yBot;
+   var xBase=c3SideX(zz,yy);
+   // Dışarı +3.8 cm yuvarlak çamurluk kemeri profili
+   fGrid.push([
+    [sg*(xBase - .004), yy + .088, zz],
+    [sg*(xBase + .016), yy + .072, zz],
+    [sg*(xBase + .032), yy + .050, zz],
+    [sg*(xBase + .038), yy + .026, zz],
+    [sg*(xBase + .034), yy + .008, zz],
+    [sg*(xBase + .018), yy - .002, zz],
+    [sg*(xBase - .016), yy - .006, zz],
+    [sg*(c3HalfW(zz) - .28), yy + .018, zz]
+   ]);
+  }
+  tswSurf(target,fGrid.map(function(r){return r.slice(0,7)}),body,0,sg<0,c3PaintShade);
+  tswSurf(mTrim,fGrid.map(function(r){return [r[6],r[7]]}),dark,0,sg<0);
+ }
+
+ // ================= 1. PÜRÜZSÜZ, KIRIKSIZ TEK PARÇA KAPUT + YUVARLAK BURUN + ÖN TAMPON =================
+ // Ön burun/tampon yüzey noktası: s ∈ [-1..1] (sol..sağ), v ∈ [0..1] (alt tampon eteği..kaput ön birleşimi)
+ function nosePt(s, v){
+  var ang = s * (Math.PI * .5);
+  var ca = Math.cos(ang), sa = Math.sin(ang);
+  var yBot = .245 + .016*(1-ca);
+  var yTop = c3BeltY(-1.62) + .015 - .025*ca; // s=±1'de tam çamurluk üst omzuna (y=c3BeltY(-1.62)+0.015) sıfır oturur!
+  var y = lerp(yBot, yTop, v);
+  // s=±1'de tam mFendF ön kenarına (z=-1.62) oturur, taşma veya üst üste binme olmaz
+  var rX = Math.abs(c3SideX(-1.62, Math.min(y, c3BeltY(-1.62))));
+  if(v > .88){
+   var ft = (v - .88)/.12;
+   rX = lerp(rX, c3HalfW(-1.62) - .056, ft*ft);
+  }
+  var zBack = -1.62;
+  // Tam pürüzsüz yuvarlak eliptik burun (üstte kaputa yumuşak C1 geçiş, ortada dolgun tampon)
+  var bulgeZ = .265 + .055*Math.sin(v*Math.PI) - .075*Math.pow(v, 2.2);
+  var x = sa * rX;
+  var z = zBack - Math.pow(Math.max(0, ca), 1.05) * bulgeZ;
+  return [x, y, z];
+ }
+
+ // Kaput + Burun + Ön Tampon TEK SÜREKLİ, C1-YUMUŞAK YÜZEY (kırık çizgi & çamurluk Z-fighting YOK!)
+ var frontGrid=[], NS=30, NH=14, NV=14;
+ // 1A. Pürüzsüz bombeli C3 kaputu: z=-0.82 (ön cam dibi) -> z=-1.62 (burun üstü)
+ for(var hi=0;hi<NH;hi++){
+  var u=hi/NH, rowH=[];
+  var zLin = lerp(-.82, -1.62, u);
+  var wEdge = c3HalfW(zLin) - .056;       // çamurluk iç omzuyla birebir aynı genişlik (sıfır çakışma!)
+  var yEdge = c3BeltY(zLin) + .015;       // çamurluk üst omzuyla birebir aynı yükseklik!
+  for(var si=0;si<=NS;si++){
+   var s=-1+2*(si/NS), ax=Math.abs(s);
+   var pNoseTop = nosePt(s, 1.0);
+   // Orta eksende (ax=0) yumuşak bombeli kaput, yan kenarlarda (ax=1) çamurluğa tam hizalı
+   var caS = Math.cos(s * Math.PI * .5);
+   var z = lerp(zLin - caS*.038, pNoseTop[2], Math.pow(u, 1.35));
+   var x = lerp(s * wEdge, pNoseTop[0], Math.pow(u, 1.25));
+   // Yumuşak C3 kaput bombesi (u=1'de burun eğimine pürüzsüz bağlanır, kırık köşe yok!)
+   var crown = Math.pow(caS, 1.2) * (.046 * (1 - u*.45) + .034 * Math.sin(u * Math.PI));
+   var y = lerp(yEdge, pNoseTop[1], Math.pow(u, 1.45)) + crown * (1 - Math.pow(u, 3.0)*.65);
+   rowH.push([x, y, z]);
+  }
+  frontGrid.push(rowH);
+ }
+ // 1B. Burun üstünden alt tampon eteğine kesintisiz devam (vi: NV -> 0)
+ for(var vi=NV;vi>=0;vi--){
+  var v=vi/NV, rowN=[];
+  for(var si2=0;si2<=NS;si2++){
+   rowN.push(nosePt(-1+2*(si2/NS), v));
+  }
+  frontGrid.push(rowN);
+ }
+ tswSurf(mHood, frontGrid, body, 0, false, c3PaintShade);
+ tswBox(mTrim,0,.905,-.82,1.28,.016,.075,trim);
+
+ // ================= 2. YAN PANELLER =================
+ var zFendF=[-1.62,-1.57];
+ for(var ai=1;ai<=12;ai++)zFendF.push(zf - Math.cos(ai/13*Math.PI)*ar);
+ zFendF.push(zf+ar, -.79);
+
+ var zArchR=[];
+ for(var ai2=0;ai2<=12;ai2++)zArchR.push(zr - Math.cos(ai2/12*Math.PI)*ar);
+ var zDoorF=[-.78,-.64,-.50,-.34,-.18,-.02,.18];
+ var zDoorR=[.19,.34,.50,.66,.80,.885];
+ zArchR.forEach(function(z){if(z>.890&&z<1.055)zDoorR.push(z)});
+ zDoorR.push(1.05);
+ var zFendR=[1.06];
+ zArchR.forEach(function(z){if(z>1.065)zFendR.push(z)});
+ [1.62,1.72].forEach(function(z){zFendR.push(z)});
+
+ [-1,1].forEach(function(sg){
+  buildSidePanel(mFendF, sg, zFendF, body);
+  buildSidePanel(mDoors, sg, zDoorF, body);
+  buildSidePanel(mDoors, sg, zDoorR, body);
+  buildSidePanel(mFendR, sg, zFendR, body);
+  addWheelArchFlare(mFendF, sg, zf);
+  addWheelArchFlare(mFendR, sg, zr);
+
+  var cR=[];
+  for(var ri=0;ri<=8;ri++){
+   var angR=ri/8*(Math.PI/2), zR=1.72 + Math.sin(angR)*.125, rowR=[];
+   for(var ryi=0;ryi<=8;ryi++){
+    var uYR=ryi/8, yyR=lerp(c3BotY(1.72), c3BeltY(1.72)-.004, uYR);
+    var xbR=c3SideX(1.72, yyR);
+    rowR.push([sg*(xbR - (1-Math.cos(angR))*.130), yyR, zR]);
+   }
+   cR.push(rowR);
+  }
+  tswSurf(mFendR,cR,body,0,sg>0,c3PaintShade);
+
+  addSeam(sg,-.785); addSeam(sg,.185); addSeam(sg,1.055);
+
+  [[-.76,.165],[.205,.86]].forEach(function(seg){
+   var trG=[];
+   for(var k=0;k<=6;k++){
+    var zz=lerp(seg[0],seg[1],k/6), xx=sg*(c3SideX(zz,.48)+.018);
+    trG.push([[xx-.018*sg,.445,zz],[xx,.458,zz],[xx,.502,zz],[xx-.018*sg,.515,zz]]);
+   }
+   tswSurf(mHandles,trG,body,0,sg<0,c3PaintShade);
+  });
+
+  // Fotoğraftaki gibi mat siyah kapı kolları
+  [.04,.84].forEach(function(hz,hi){
+   var xh=sg*(c3SideX(hz,.78)+.005);
+   tswRBox(mHandles,xh,.78,hz,.012,.040,.175,.007,dark);
+   tswRBox(mHandles,xh+sg*.018,.78,hz,.022,.026,.155,.008,trim);
+   if(hi===0)tswDisc(mHandles,xh+sg*.009,.78,hz+.072,.009,chrome,0,[sg,0,0],10,'x');
+  });
+
+  var xs=sg*(c3SideX(-.92,.66)+.008);
+  tswRBox(mTrim,xs,.66,-.92,.014,.024,.054,.008,[.90,.92,.95]);
+  tswBox(sg<0?mSigL:mSigR,xs+sg*.006,.66,-.92,.008,.018,.044,amberOn,0,1);
+
+  // Aerodinamik, kompakt, yuvarlak damla formlu 2005 C3 yan aynası (kutu değil!)
+  var xm=sg*(c3HalfW(-.70)-.018), ym=.915, zm=-.69;
+  // A-direği dibine gömülü ince üçgen siyah ayna tabanı
+  var b0=[xm, ym-.004, zm-.052], b1=[xm, ym-.004, zm+.038], b2=[xm-sg*.018, ym+.078, zm+.036];
+  tswT(mMirrors, b0, b1, b2, trim, 0, [sg,0,0]);
+  tswT(mMirrors, [b0[0]+sg*.012,b0[1],b0[2]], [b1[0]+sg*.012,b1[1],b1[2]], [b2[0]+sg*.012,b2[1],b2[2]], trim, 0, [sg,0,0]);
+  tswQ(mMirrors, b0, b1, [b1[0]+sg*.012,b1[1],b1[2]], [b0[0]+sg*.012,b0[1],b0[2]], trim, 0, [0,-1,0]);
+  tswQ(mMirrors, b0, b2, [b2[0]+sg*.012,b2[1],b2[2]], [b0[0]+sg*.012,b0[1],b0[2]], trim, 0, [0,.4,-1]);
+  // İnce eğimli ayna ayağı
+  tswTube(mMirrors,[[xm+sg*.006,ym+.018,zm+.006],[xm+sg*.046,ym+.034,zm+.014],[xm+sg*.078,ym+.044,zm+.020]],.011,.009,8,trim);
+  // Yumuşak oval/damla kabuk (üst gövde rengi, alt ince siyah taban, arka yansıtıcı oval cam)
+  var mCx=xm+sg*.112, mCy=ym+.056, mZrim=zm+.038, mRx=.058, mRy=.040, mDep=.056;
+  var mGridTop=[], mGridBot=[], mNU=7, mNV=18;
+  function mirPt(u, ang){
+   var ca=Math.cos(ang), sa=Math.sin(ang);
+   var rf=u===0?.05:Math.pow(Math.sin(u*Math.PI*.5),.72);
+   var yTaper=1 - .14*Math.max(0, ca*sg);
+   var px=mCx + ca*mRx*rf - sg*(1-rf)*.012;
+   var py=mCy + sa*mRy*rf*yTaper - (1-rf)*.004;
+   var pz=mZrim - mDep*Math.cos(u*Math.PI*.5);
+   return [px, py, pz];
+  }
+  for(var mu=0;mu<=mNU;mu++){
+   var u=mu/mNU, rowT=[], rowB=[];
+   // Üst kapak: ang ∈ [-0.22..π+0.22] (gövde rengi)
+   for(var mv=0;mv<=12;mv++) rowT.push(mirPt(u, lerp(-.20, Math.PI+.20, mv/12)));
+   // Alt taban: ang ∈ [π+0.20..2π-0.20] (siyah trim)
+   for(var mv2=0;mv2<=8;mv2++) rowB.push(mirPt(u, lerp(Math.PI+.20, 6.2832-.20, mv2/8)));
+   mGridTop.push(rowT); mGridBot.push(rowB);
+  }
+  tswSurf(mMirrors, mGridTop, trim, 0, false);
+  tswSurf(mMirrors, mGridBot, trim, 0, false);
+  // Arka yüz (+z): koyu oval çerçeve + oval yansıtıcı ayna camı
+  for(var mi=0;mi<mNV;mi++){
+   var a0=mi/mNV*6.2832, a1=(mi+1)/mNV*6.2832;
+   var c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+   var t0=1-.14*Math.max(0,c0*sg), t1=1-.14*Math.max(0,c1*sg);
+   var o0=[mCx+c0*mRx, mCy+s0*mRy*t0, mZrim], o1=[mCx+c1*mRx, mCy+s1*mRy*t1, mZrim];
+   var i0=[mCx+c0*mRx*.84, mCy+s0*mRy*t0*.84, mZrim-.003], i1=[mCx+c1*mRx*.84, mCy+s1*mRy*t1*.84, mZrim-.003];
+   tswQ(mMirrors, o0, o1, i1, i0, dark, 0, [0,0,1]);
+   tswT(mMirrors, [mCx, mCy, mZrim-.003], i0, i1, [.66,.75,.82], 0, [0,0,1]);
+  }
+ });
+ var xf=-(c3SideX(1.38,.78)+.004);
+ tswDisc(mTrim,xf,.78,1.38,.062,dark,0,[-1,0,0],18,'x');
+ tswDisc(mTrim,xf-.003,.78,1.38,.056,body,0,[-1,0,0],18,'x');
+
+ // ================= 3. KUBBELİ TAVAN + SPOYLER + KEMER DİREKLER + ŞEFFAF CAMLAR =================
+ function roofEdge(sg, z){return [sg*c3RoofHalfW(z), c3RoofY(z) - .042, z]}
+ var roofZs=[-.28,-.14,.02,.18,.34,.54,.74,.94,1.14,1.30,1.42];
+ var roofGrid=[];
+ roofZs.forEach(function(z){
+  var rw=c3RoofHalfW(z), ry=c3RoofY(z), row=[], NX=16;
+  for(var i=0;i<=NX;i++){
+   var s=-1+2*(i/NX), ax=Math.abs(s), x=s*rw;
+   var crown=(1-ax*ax)*.052;
+   var edge=ax>.70?Math.pow((ax-.70)/.30,2)*.046:0;
+   var bowZ=(z<-.05?(1-ax*ax)*-.034:0)+(z>1.20?(1-ax*ax)*.024:0);
+   row.push([x, ry + crown - edge, z + bowZ]);
+  }
+  roofGrid.push(row);
+ });
+ tswSurf(mRoof,roofGrid,body,0,false,c3PaintShade);
+
+ // Belirgin, sportif 2005 C3 tavan spoyleri (üç açıda da net görünür, gövde rengi üst + siyah alt dudak + 3. stop)
+ var spY=c3RoofY(1.42)-.004;
+ tswRBox(mRoof,0,spY+.016,1.495,1.14,.058,.185,.024,body,.14,0,c3PaintShade);
+ tswRBox(mTrim,0,spY-.022,1.515,1.10,.028,.140,.012,trim,.14);
+ // Spoyler yan kanatçıkları (arka cam üst köşelerini sarar)
+ [-1,1].forEach(function(sg){
+  tswRBox(mRoof,sg*.555,spY-.028,1.485,.048,.095,.130,.014,body,.22,0,c3PaintShade);
+ });
+ // 3. stop lambası (spoyler arka kenarında net kırmızı şerit)
+ tswRBox(mTaillights,0,spY-.004,1.586,.36,.028,.018,.006,redOff);
+ tswBox(mBrk,0,spY-.004,1.596,.34,.022,.008,redBrk,0,1);
+
+ [-1,1].forEach(function(sg){
+  var rp=[];
+  roofZs.forEach(function(z){var e=roofEdge(sg,z); rp.push([e[0]-sg*.035, e[1]+.036, z])});
+  tswTube(mTrim,rp,.008,.006,6,trim);
+ });
+ tswRBox(mTrim,0,c3RoofY(1.26)+.038,1.26,.038,.024,.068,.010,dark);
+ tswTube(mTrim,[[0,c3RoofY(1.26)+.044,1.26],[0,c3RoofY(1.26)+.40,1.54]],.005,.005,6,dark);
+
+ function pBot(sg,z){return [sg*(c3HalfW(z)-.048), c3BeltY(z)+.004, z]}
+ function pTop(sg,z){var e=roofEdge(sg,z); return [e[0]-sg*.012, e[1]-.010, z]}
+ [-1,1].forEach(function(sg){
+  var aB=pBot(sg,-.82), aT=pTop(sg,-.26);
+  var bB=pBot(sg,.185), bT=pTop(sg,.20);
+  var cB=pBot(sg,1.05), cT=pTop(sg,1.02);
+  var dB=pBot(sg,1.54), dT=pTop(sg,1.38);
+
+  // Düz, bükülmesiz ve ekseni temiz A, B, C, D direkleri (her direk ayrı düz hat — köşede burkulma/bükülme YOK!)
+  tswTube(mBody,[aB, aT],.024,.024,8,body,0,c3PaintShade);
+  tswTube(mTrim,[bB, bT],.022,.028,8,trim);
+  tswTube(mTrim,[cB, cT],.020,.024,8,trim);
+  tswTube(mBody,[dB, dT],.028,.034,8,body,0,c3PaintShade);
+
+  // Tavan yan kemer rayı (sadece tavan kenarı boyunca uzanır, A ve D direkleriyle köşe burkulması yapmaz)
+  var railPts=[];
+  [-.26,-.10,.08,.26,.46,.66,.86,1.06,1.24,1.38].forEach(function(z){railPts.push(pTop(sg,z))});
+  tswTube(mBody,railPts,.022,.022,8,body,0,c3PaintShade);
+
+  // Yan camlar ve köşede bükülmeyen 4 ayrı parça kauçuk fitil
+  var wins=[
+   [[-.76,.155],[-.22,.175]],
+   [[.215,1.01],[.235,.99]],
+   [[1.07,1.46],[1.05,1.32]]
+  ];
+  wins.forEach(function(w){
+   var zb0=w[0][0], zb1=w[0][1], zt0=w[1][0], zt1=w[1][1];
+   var P0=[sg*(c3HalfW(zb0)-.048), c3BeltY(zb0)+.008, zb0];
+   var P1=[sg*(c3HalfW(zb1)-.048), c3BeltY(zb1)+.008, zb1];
+   var e2=pTop(sg,zt1), e3=pTop(sg,zt0);
+   var P2=[e2[0], e2[1]-.008, zt1], P3=[e3[0], e3[1]-.008, zt0];
+   tswTube(mTrim,[P0,P1],.012,.012,6,rubber);
+   tswTube(mTrim,[P1,P2],.012,.012,6,rubber);
+   tswTube(mTrim,[P2,P3],.012,.012,6,rubber);
+   tswTube(mTrim,[P3,P0],.012,.012,6,rubber);
+   tswQ(gSide,[P0[0]-sg*.004,P0[1],zb0],[P1[0]-sg*.004,P1[1],zb1],[P2[0]-sg*.004,P2[1],zt1],[P3[0]-sg*.004,P3[1],zt0],glassC,0,[sg,0,0]);
+  });
+ });
+ var aTL=pTop(-1,-.26), aTR=pTop(1,-.26), dTL=pTop(-1,1.40), dTR=pTop(1,1.40);
+ tswTube(mBody,[aTL,[0,c3RoofY(-.26)-.018,-.29],aTR],.018,.016,8,body,0,c3PaintShade);
+ tswTube(mBody,[dTL,[0,c3RoofY(1.42)-.018,1.43],dTR],.024,.022,8,body,0,c3PaintShade);
+
+ var wsGrid=[], wsBot=[], wsTop=[], wsX=10;
+ for(var i=0;i<=wsX;i++){
+  var s=-1+2*(i/wsX), bow=(1-s*s)*-.046;
+  wsBot.push([s*(c3HalfW(-.82)-.060), c3BeltY(-.82)+.008, -.82+bow]);
+  wsTop.push([s*(Math.abs(aTL[0])-.008), aTL[1]+(1-s*s)*.034, -.26+bow]);
+ }
+ wsGrid.push(wsBot); wsGrid.push(wsTop);
+ tswSurf(gWind,wsGrid,glassC,0,false);
+ tswTube(mTrim,wsBot,.014,.014,6,rubber); tswTube(mTrim,wsTop,.014,.014,6,rubber);
+ tswTube(mTrim,[wsBot[0],wsTop[0]],.014,.014,6,rubber); tswTube(mTrim,[wsBot[wsX],wsTop[wsX]],.014,.014,6,rubber);
+
+ // Geniş, spoyler altında net seçilen 2005 C3 arka camı (açık gökyüzü yansımalı cam + rezistans çizgileri + ince fitil)
+ var rgGrid=[], rgBot=[], rgTop=[], rgX=12;
+ for(var i2=0;i2<=rgX;i2++){
+  var s2=-1+2*(i2/rgX), bow2=(1-s2*s2)*.044;
+  var wB=c3HalfW(1.76)-.135, wT=c3RoofHalfW(1.42)-.042;
+  var yB=.935, yT=c3RoofY(1.42)-.026+(1-s2*s2)*.024;
+  var zB=1.792+bow2, zT=1.442+bow2;
+  rgBot.push([s2*wB, yB, zB]);
+  rgTop.push([s2*wT, yT, zT]);
+ }
+ rgGrid.push(rgBot); rgGrid.push(rgTop);
+ // Açık mavi-gri yansımalı cam (emissive=0.22 ile spoyler gölgesinde bile cam olduğu net seçilir!)
+ tswSurf(gRear,rgGrid,[.48,.62,.74],.22,false);
+ // İnce yatay arka cam rezistans çizgileri (cam yüzeyini belirginleştirir)
+ for(var rl=1;rl<=5;rl++){
+  var rf=rl/6, rLine=[];
+  for(var i3=1;i3<rgX;i3++){
+   rLine.push([
+    lerp(rgBot[i3][0], rgTop[i3][0], rf),
+    lerp(rgBot[i3][1], rgTop[i3][1], rf),
+    lerp(rgBot[i3][2], rgTop[i3][2], rf) + .004
+   ]);
+  }
+  tswTube(mTrim, rLine, .0028, .0028, 4, [.55,.42,.32], .15);
+ }
+ // Temiz ince siyah kauçuk cam fitili
+ tswTube(mTrim,rgBot,.016,.016,6,rubber); tswTube(mTrim,rgTop,.016,.016,6,rubber);
+ tswTube(mTrim,[rgBot[0],rgTop[0]],.016,.016,6,rubber); tswTube(mTrim,[rgBot[rgX],rgTop[rgX]],.016,.016,6,rubber);
+
+ // ================= 4. ÖN DETAYLAR (FOTOĞRAFTAKİ 2005 C3: TERS YAMUK PANJUR + İÇTE SİVRİ DIŞTA GENİŞ BÜYÜK FAR + TAMPON) =================
+ function noseStrip(target, s0, s1, v0, v1, off, ns, nv, col, shadeFn){
+  var g=[];
+  for(var iv=nv;iv>=0;iv--){
+   var v=lerp(v0,v1,iv/nv), row=[];
+   for(var is=0;is<=ns;is++){
+    var s=lerp(s0,s1,is/ns), p=nosePt(s,v);
+    var ang=s*(Math.PI*.5);
+    row.push([p[0]+Math.sin(ang)*off, p[1], p[2]-Math.cos(ang)*off]);
+   }
+   g.push(row);
+  }
+  tswSurf(target, g, col, 0, false, shadeFn);
+ }
+
+ // 4A. TERS YAMUK (üstte geniş, altta dar) GÖVDE RENGİ ÇITALI C3 PANJUR + BÜYÜK KROM ÇİFT V LOGO
+ var grGrid=[], grNV=6, grNS=14;
+ for(var iv=grNV;iv>=0;iv--){
+  var f=iv/grNV, v=lerp(.50, .86, f), sLim=lerp(.25, .36, f), row=[];
+  for(var is=0;is<=grNS;is++){
+   var s=lerp(-sLim, sLim, is/grNS), p=nosePt(s,v), ang=s*(Math.PI*.5);
+   row.push([p[0]+Math.sin(ang)*.008, p[1], p[2]-Math.cos(ang)*.008]);
+  }
+  grGrid.push(row);
+ }
+ tswSurf(mGrille, grGrid, [.12,.03,.04], 0, false);
+ // 4 adet gövde rengi yatay panjur çıtası (fotoğraftaki gibi ters yamuk içine oturan!)
+ [.55, .64, .73, .82].forEach(function(vc){
+  var f=(vc-.50)/.36, sLim=lerp(.23, .34, f);
+  noseStrip(mGrille, -sLim, sLim, vc-.018, vc+.018, .016, 12, 2, body, c3PaintShade);
+ });
+
+ // Büyük parlak krom Citroën Çift V (Şevron) logosu
+ var pCh = nosePt(0, .69);
+ c3Chevron(mGrille, 0, pCh[1], pCh[2]-.024, .086, .064, .016, chrome, [0,0,-1], .26);
+
+ // 4B. FOTOĞRAFTAKİ 2005 C3 ÖN FARLARI: İÇTE (PANJURA DOĞRU) SİVRİLEN, DIŞTA/ÜSTTE GENİŞ & YUVARLAK BÜYÜK LENS!
+ [-1,1].forEach(function(sg){
+  var hlGrid=[], rimTop=[], rimBot=[], rimOut=[], NU=16, NV=8;
+  function hlPt(u, v){
+   // u=0: panjur alt-yanındaki SİVRİ iç köşe (s=0.27, y≈0.53)
+   // u=1: dış çamurluk köşesindeki GENİŞ yuvarlak yan (s=0.96, y: 0.56..0.82)
+   var sN = sg * lerp(.27, .88, Math.pow(u, .88));
+   // Alt kenar: içte 0.52'den dışta 0.59'a hafif yükselen yumuşak kavis
+   var yBot = lerp(.525, .605, Math.pow(u, .85)) - Math.sin(u*Math.PI)*.012;
+   // Üst kenar: içte 0.545'ten (sivri uç!) hızla yükselip dışta 0.815'e ulaşan kavis (fotoğraftaki kama/damla formu!)
+   var yTop = lerp(.555, .825, Math.pow(u, .58)) + Math.sin(u*Math.PI)*.032;
+   // Dış köşede (u>0.82) üst ve alt kenar yumuşakça birbirine yaklaşarak yuvarlanır
+   if(u>.82){
+    var rt=(u-.82)/.18;
+    var yMid=(yBot+yTop)*.5;
+    yBot=lerp(yBot, yMid-.025, rt*rt);
+    yTop=lerp(yTop, yMid+.025, rt*rt);
+   }
+   var y = lerp(yBot, yTop, v);
+   var vNorm = clamp((y - .245)/.515, .42, 1.0);
+   var pN = nosePt(sN, vNorm);
+   // Burun yüzeyine tam paralel, çamurlukla çakışmayan temiz dışa ofset
+   var ang = Math.abs(sN) * (Math.PI*.5);
+   var bulge = Math.sin(v*Math.PI) * Math.sin(u*Math.PI) * .018;
+   var x = pN[0] + sg * (Math.sin(ang)*(.010 + bulge));
+   var z = pN[2] - Math.cos(ang)*(.014 + bulge);
+   return [x, y, z];
+  }
+  for(var iu=0;iu<=NU;iu++){
+   var u=iu/NU, row=[];
+   for(var iv=0;iv<=NV;iv++){
+    var pt=hlPt(u, iv/NV);
+    row.push(pt);
+    if(iv===0)rimBot.push(pt);
+    if(iv===NV)rimTop.push(pt);
+    if(iu===NU)rimOut.push(pt);
+   }
+   hlGrid.push(row);
+  }
+  // Şeffaf parlak C3 far camı + ince koyu çerçeve
+  tswSurf(mHeadlights, hlGrid, [.92,.94,.97], 0, sg<0);
+  tswTube(mTrim, rimBot, .007, .007, 6, dark);
+  tswTube(mTrim, rimTop, .007, .007, 6, dark);
+  tswTube(mTrim, rimOut, .007, .007, 6, dark);
+  // İç büyük yuvarlak krom ana far reflektörü (dış-ortada, geniş kısımda)
+  var pMain = hlPt(.58, .54);
+  tswDisc(mHeadlights, pMain[0]+sg*.006, pMain[1], pMain[2]-.008, .082, chrome, 0, [sg*.42,.08,-1], 22);
+  tswDisc(mHeadlights, pMain[0]+sg*.008, pMain[1], pMain[2]-.012, .034, silver, 0, [sg*.42,.08,-1], 14);
+  tswDisc(ml,          pMain[0]+sg*.010, pMain[1], pMain[2]-.015, .084, [1,.97,.82], 1, [sg*.42,.08,-1], 22);
+  // Alt-iç sinyal/park lambası (fotoğraftaki gibi reflektörün iç-altında)
+  var pSig = hlPt(.26, .42);
+  tswDisc(mHeadlights, pSig[0]+sg*.004, pSig[1], pSig[2]-.007, .036, [.94,.86,.62], 0, [sg*.22,.05,-1], 16);
+  tswDisc(sg<0?mSigL:mSigR, pSig[0]+sg*.008, pSig[1], pSig[2]-.011, .038, amberOn, 1, [sg*.22,.05,-1], 16);
+  // Dış yan sinyal/reflektör bölümü
+  var pSide = hlPt(.84, .46);
+  tswDisc(mHeadlights, pSide[0]+sg*.010, pSide[1], pSide[2]-.004, .034, silver, 0, [sg*.75,.05,-1], 14);
+ });
+
+ // 4C. FOTOĞRAFTAKİ ÖN TAMPON: BOMBELİ YAN KORUMA BANTLARI + ALT YATAY IZGARA + GÖMÜLÜ SİS FARLARI + SİYAH ALT LİP + PLAKA
+ // En altta ince mat siyah ön lip/etek
+ noseStrip(mFrontBumper, -.94, .94, .00, .06, .008, 22, 2, trim);
+ // Plaka altında boydan boya kavisli alt hava girişi + gövde rengi ince yatay çıta
+ noseStrip(mFrontBumper, -.48, .48, .07, .24, .008, 16, 4, dark);
+ noseStrip(mFrontBumper, -.46, .46, .13, .17, .015, 16, 2, body, c3PaintShade);
+ // Plakanın iki yanında bombeli gövde rengi tampon koruma bantları + gömülü yuvarlak sis farları
+ [-1,1].forEach(function(sg){
+  var sA=sg>0?.34:-.92, sB=sg>0?.92:-.34;
+  noseStrip(mFrontBumper, sA, sB, .34, .48, .016, 12, 3, body, c3PaintShade);
+  // Yuvarlak sis farı yuvası (alt ızgaranın hemen dışında)
+  var pF = nosePt(sg*.58, .17);
+  var angF = sg*.58*(Math.PI*.5);
+  var fx = pF[0] + Math.sin(angF)*.010, fy = pF[1], fz = pF[2] - Math.cos(angF)*.010;
+  tswDisc(mFrontBumper, fx, fy, fz, .054, dark, 0, [Math.sin(angF),0,-Math.cos(angF)], 18);
+  tswDisc(mFrontBumper, fx+Math.sin(angF)*.005, fy, fz-Math.cos(angF)*.005, .040, [.92,.94,.97], 0, [Math.sin(angF),0,-Math.cos(angF)], 16);
+  tswDisc(ml,           fx+Math.sin(angF)*.009, fy, fz-Math.cos(angF)*.009, .042, [1,.97,.82], 1, [Math.sin(angF),0,-Math.cos(angF)], 16);
+ });
+ // Ön plaka (06 GA 0118)
+ var pPl = nosePt(0, .37);
+ tswPlate(mFrontBumper, -1, pPl[2]-.016, pPl[1], '06 GA 0118');
+
+ // ================= 5. ARKA: BÜYÜK DİKEY C3 STOP KÜMELERİ + DERİN 3D PLAKA ÇUKURU + BAGAJ KAPAĞI =================
+ var tgGrid=[], tgYs=[.47,.56,.68,.81,.935];
+ tgYs.forEach(function(y){
+  var t=(y-.47)/(.935-.47), zBase=1.845 - .070*t, row=[], NX=14, wLoc=c3HalfW(1.78)-.14;
+  for(var i=0;i<=NX;i++){var s=-1+2*(i/NX); row.push([s*wLoc, y, zBase + (1-s*s)*.042])}
+  tgGrid.push(row);
+ });
+ tswSurf(mTail,tgGrid,body,0,false,c3PaintShade);
+
+ // DERİN 3D TRAPEZ PLAKA ÇUKURU (üstte çıkık bagaj tutamağı + krom çıta + gölgeli yan duvarlar + TR plaka)
+ var recTopW=.34, recBotW=.30, recY0=.535, recY1=.725, recZin=1.862, recZout=1.896;
+ var recShadow=[body[0]*.48, body[1]*.48, body[2]*.48];
+ // Çukur arka duvarı (hafif koyu gölgeli boya)
+ tswQ(mTail,[-recBotW,recY0,recZin],[recBotW,recY0,recZin],[recTopW,recY1,recZin],[-recTopW,recY1,recZin],recShadow,0,[0,0,1]);
+ // Çukurun 4 açılı derinlik duvarı (sağ, sol, alt, üst — her açıdan 3D çukur derinliği verir!)
+ tswQ(mTail,[-recBotW-.025,recY0-.015,recZout],[-recBotW,recY0,recZin],[-recTopW,recY1,recZin],[-recTopW-.025,recY1+.015,recZout],dark,0,[1,0,0]);
+ tswQ(mTail,[recBotW,recY0,recZin],[recBotW+.025,recY0-.015,recZout],[recTopW+.025,recY1+.015,recZout],[recTopW,recY1,recZin],dark,0,[-1,0,0]);
+ tswQ(mTail,[-recBotW-.025,recY0-.015,recZout],[recBotW+.025,recY0-.015,recZout],[recBotW,recY0,recZin],[-recBotW,recY0,recZin],recShadow,0,[0,1,0]);
+ // Üstte çıkık bagaj tutamak kaşı (gövde rengi + altında kalın parlak krom çıta + çift plaka lambası)
+ tswRBox(mTail,0,.745,1.898,.72,.042,.048,.014,body,0,0,c3PaintShade);
+ tswRBox(mTail,0,.724,1.908,.68,.018,.024,.006,chrome);
+ [-.14,.14].forEach(function(lx){tswBox(ml,lx,.714,1.894,.048,.012,.018,[1,.96,.82],0,.95)});
+ // Çukur içinde net TR plaka (06 GA 0118)
+ tswPlate(mTail,1,1.868,.628,'06 GA 0118');
+ // Üstünde belirgin parlak krom ÇİFT V logosu + sol CITROEN / sağ C3 yazıları
+ c3Chevron(mTail,0,.848,1.842,.064,.048,.016,chrome,[0,0,1],.30);
+ mTail.text5('CITROEN',-.46,.785,1.856,.018,chrome,.38);
+ mTail.text5('C3',.45,.785,1.856,.022,chrome,.38);
+
+ // BÜYÜK, DİKEY, DOLGUN 2005 C3 ARKA STOP KÜMELERİ (y=0.47 .. y=1.24, arka cam boyunca yükselen, yana saran büyük 3D küme!)
+ [-1,1].forEach(function(sg){
+  // Stop kümesi yüzey fonksiyonu: u ∈ [0..1] (iç bagaj kenarı -> dış yan çamurluk), v ∈ [0..1] (alt tampon üstü -> üst tavan direği)
+  function tlPt(u, v, extraZ){
+   var y = lerp(.475, 1.235, v);
+   // Genişlik: altta çok geniş (~0.29 m), üstte arka cam boyunca zarifçe daralır (~0.11 m)
+   var xIn  = lerp(.485, .515, Math.pow(v, .9));
+   var xOut = lerp(.795, .645, Math.pow(v, 1.15));
+   var x = sg * lerp(xIn, xOut, u);
+   // Arka (+z) profili: altta 1.885'ten üstte 1.595'e arka cam eğimini takip eder, dışa doğru (u->1) yana kıvrılır!
+   var zBase = lerp(1.885, 1.595, v) - Math.pow(u, 1.75) * lerp(.195, .105, v);
+   var bulge = Math.sin(u*Math.PI) * .036 + (extraZ||0);
+   return [x + sg*bulge*.35, y, zBase + bulge];
+  }
+  // 1. Koyu siyah dış stop gövdesi / conta (tüm kümenin etrafında net çerçeve)
+  var rimB=[], rimT=[], rimIn=[], rimOut=[];
+  for(var k=0;k<=10;k++){
+   var t=k/10;
+   rimB.push(tlPt(t, 0, -.004));
+   rimT.push(tlPt(t, 1, -.004));
+   rimIn.push(tlPt(0, t, -.004));
+   rimOut.push(tlPt(1, t, -.004));
+  }
+  tswTube(mTrim, rimB, .011, .011, 6, dark);
+  tswTube(mTrim, rimT, .011, .011, 6, dark);
+  tswTube(mTrim, rimIn, .011, .011, 6, dark);
+  tswTube(mTrim, rimOut, .011, .011, 6, dark);
+
+  // 2. Üç ayrı yüksek kontrastlı 3D lens bölgesi:
+  //    Alt (v: 0.00..0.34): Parlak kırmızı park/fren haznesi
+  //    Orta (v: 0.34..0.52): Büyük şeffaf/beyaz-gümüş sinyal + geri vites kuşağı (kırmızı gövde üzerinde çok net görünür!)
+  //    Üst (v: 0.52..1.00): Uzun dikey kırmızı üst hazne (arka camın yanına kadar tırmanır!)
+  function addLensBand(target, v0, v1, col, em, extraZ){
+   var g=[], NU=8, NV=5;
+   for(var iv=0;iv<=NV;iv++){
+    var v=lerp(v0,v1,iv/NV), row=[];
+    for(var iu=0;iu<=NU;iu++) row.push(tlPt(iu/NU, v, extraZ||0));
+    g.push(row);
+   }
+   tswSurf(target, g, col, em||0, sg<0);
+  }
+  // Alt kırmızı hazne
+  addLensBand(mTaillights, 0.00, 0.34, [.78,.06,.06], .12, .004);
+  addLensBand(ml,          0.03, 0.31, redPark, .90, .010);
+  addLensBand(mBrk,        0.03, 0.31, redBrk, 1.0, .013);
+  // Orta şeffaf/parlak beyaz-gümüş sinyal + geri vites kuşağı (ince siyah ayırıcı çizgilerle!)
+  addLensBand(mTaillights, 0.34, 0.52, [.90,.92,.95], .15, .006);
+  var sep1=[], sep2=[];
+  for(var ks=0;ks<=8;ks++){sep1.push(tlPt(ks/8,.34,.008)); sep2.push(tlPt(ks/8,.52,.008))}
+  tswTube(mTaillights, sep1, .006, .006, 6, dark);
+  tswTube(mTaillights, sep2, .006, .006, 6, dark);
+  // Aktif sinyal (dış yarı) & geri vites (iç yarı)
+  var sigG=[], revG=[];
+  for(var iv2=0;iv2<=3;iv2++){
+   var vv=lerp(.36,.50,iv2/3), rS=[], rR=[];
+   for(var iu2=0;iu2<=4;iu2++){
+    rS.push(tlPt(lerp(.45,.92,iu2/4), vv, .012));
+    rR.push(tlPt(lerp(.08,.45,iu2/4), vv, .012));
+   }
+   sigG.push(rS); revG.push(rR);
+  }
+  tswSurf(sg<0?mSigL:mSigR, sigG, amberOn, 1, sg<0);
+  tswSurf(mRev, revG, [1,1,.96], 1, sg<0);
+  // Üst büyük dikey kırmızı hazne
+  addLensBand(mTaillights, 0.52, 1.00, [.78,.06,.06], .12, .004);
+  addLensBand(ml,          0.55, 0.94, redPark, .85, .010);
+ });
+
+ tswRBox(mRearBumper,0,.375,1.865,1.54,.235,.155,.052,body,0,0,c3PaintShade);
+ tswRBox(mRearBumper,0,.425,1.922,1.46,.056,.044,.020,body,0,0,c3PaintShade);
+ tswTube(mRearBumper,[[.42,.22,1.68],[.42,.215,1.93]],.026,.024,10,[.34,.36,.40]);
+ tswTube(mRearBumper,[[.42,.215,1.90],[.42,.215,1.97]],.030,.028,10,chrome);
+ tswDisc(mRearBumper,.42,.215,1.972,.024,dark,0,[0,0,1],12);
+
+ // ================= 6. İÇ MEKAN: 2 TONLU GRİ TORPİDO + ANALOG DEVİR & DİJİTAL EKRAN + ORTA EKRAN KUTUSU + HAVA IZGARALARI + RADYO-CD =================
+ tswBox(mBody,0,.24,.04,1.42,.050,3.52,dark);
+ tswBox(mInt,0,.28,.34,1.40,.032,2.10,[.18,.19,.21]);
+
+ // İKİ TONLU GRİ YUVARLAK TORPİDO (üst: koyu arduvaz gri, alt: belirgin açık gümüş-gri — kokpitten net seçilir!)
+ tswRBox(mInt,0,.895,-.64,1.42,.11,.36,.032,dashDark);                     // üst koyu gri torpido
+ tswRBox(mInt,0,.765,-.59,1.42,.17,.30,.028,dashLight);                    // alt AÇIK GRİ torpido (z=-0.44'e kadar gelir!)
+ // Yolcu tarafı torpido gözü (açık gri kapak + koyu çerçeve + krom mandal)
+ tswRBox(mInt,.40,.785,-.442,.48,.125,.020,.018,dashMid);
+ tswRBox(mInt,.40,.785,-.436,.45,.112,.018,.016,dashLight);
+ tswRBox(mInt,.31,.822,-.424,.08,.016,.010,.004,chrome);
+
+ // TORPİDO ÜSTÜNDE ORTADA AYRI DİJİTAL EKRAN KUTUSU (x=0.04, y=0.985, z=-0.50 — üstten belirgin ayrı siperlik!)
+ tswRBox(mInt,.04,.985,-.51,.28,.098,.16,.028,dashDark);
+ tswRBox(mInt,.04,.982,-.432,.19,.048,.014,.008,dark);
+ tswBox(mInt,.04,.982,-.424,.15,.030,.003,[.10,.12,.11]);                  // koyu LCD zemin
+ tswBox(mInt,.00,.982,-.422,.050,.006,.002,[.78,.72,.48],0,.45);           // saat/bilgi segmenti 1
+ tswBox(mInt,.07,.982,-.422,.038,.006,.002,[.78,.72,.48],0,.45);           // saat/bilgi segmenti 2
+
+ // İKİ ORTA YUVARLAK HAVA IZGARASI + KIRMIZI FLAŞÖR DÜĞMESİ (z=-0.435'te açık gri konsoldan net çıkık!)
+ [[-.04,.868,-.435],[.12,.868,-.435],[-.62,.835,-.465],[.62,.835,-.465]].forEach(function(v){
+  tswRing(mInt,v[0],v[1],v[2],.036,.045,chrome,0,[0,0,1],18);
+  tswDisc(mInt,v[0],v[1],v[2]-.002,.036,dark,0,[0,0,1],16);
+  for(var lv=-2;lv<=2;lv++)tswBox(mInt,v[0],v[1]+lv*.011,v[2]+.002,.058,.004,.006,silver);
+ });
+ // Kırmızı üçgen dörtlü flaşör düğmesi + alt kilit düğmesi
+ tswRBox(mInt,.04,.888,-.432,.036,.034,.014,.006,[.92,.14,.14],0,.50);
+ tswDisc(mInt,.04,.842,-.432,.015,dashMid,0,[0,0,1],14);
+
+ // YATAY RADYO-CD PANELİ (x=0.04, y=0.765, z=-0.432) + ALT CEP + KLİMA DÜĞMELERİ
+ tswRBox(mInt,.04,.765,-.436,.28,.082,.024,.010,dark);
+ tswBox(mInt,.04,.788,-.422,.22,.008,.005,silver);                         // CD yuvası
+ tswBox(mInt,.04,.768,-.422,.11,.018,.004,[.16,.18,.17]);                  // radyo ekranı
+ for(var rb=0;rb<6;rb++)tswBox(mInt,-.05+rb*.036,.744,-.422,.022,.014,.006,dashMid);
+ tswRBox(mInt,.04,.682,-.444,.26,.056,.040,.008,[.06,.06,.07]);            // alt eşya gözü
+ tswRBox(mInt,.04,.605,-.440,.26,.072,.024,.010,dashDark);                 // klima kontrol paneli
+ [-.04,.04,.12].forEach(function(kx){
+  tswRing(mInt,kx,.605,-.426,.016,.021,silver,0,[0,0,1],12);
+  tswDisc(mInt,kx,.605,-.427,.016,dashMid,0,[0,0,1],12);
+ });
+
+ // DİREKSİYONUN ARKASINDA: GERÇEK C3 YARIM DAİRE KUBBELİ GÖSTERGE (ÖNÜ TAM AÇIK SİPERLİK + ANALOG DEVİR + DİJİTAL EKRAN)
+ var gxC=-.35, gyC=1.002, gzC=-.458;
+ // 1. Önü açık yarım daire kubbeli gösterge siperliği (düz kutu DEĞİL — gerçek C3 kemerli başlık!)
+ var hoodArch=[];
+ for(var zi=0;zi<=1;zi++){
+  var zz=zi===0?-.555:-.415, rOut=zi===0?.168:.174, rowA=[];
+  for(var ai=0;ai<=16;ai++){
+   var ang=-Math.PI*.12 + (ai/16)*(Math.PI*1.24);
+   rowA.push([gxC + Math.cos(ang)*rOut, gyC + Math.sin(ang)*rOut*.82, zz]);
+  }
+  hoodArch.push(rowA);
+ }
+ tswSurf(mInt, hoodArch, dashDark, 0, false);
+ // İç siperlik astarı (koyu mat)
+ var hoodIn=[];
+ for(var zi2=0;zi2<=1;zi2++){
+  var zz2=zi2===0?-.550:-.418, rIn=zi2===0?.152:.158, rowI=[];
+  for(var ai2=0;ai2<=16;ai2++){
+   var ang2=-Math.PI*.12 + (ai2/16)*(Math.PI*1.24);
+   rowI.push([gxC + Math.cos(ang2)*rIn, gyC + Math.sin(ang2)*rIn*.82, zz2]);
+  }
+  hoodIn.push(rowI);
+ }
+ tswSurf(mInt, hoodIn, dark, 0, true);
+ // Alt gösterge tabanı
+ tswBox(mInt, gxC, gyC-.052, -.485, .32, .016, .135, dashDark);
+
+ // 2. Arka kadran plakası (z=-0.462 — tüm çizgi, ekran ve ibreler bunun ÖNÜNDE!)
+ tswDisc(mInt, gxC, gyC, gzC-.004, .148, [.024,.026,.032], 0, [0,0,1], 28);
+ // İnce parlak gümüş yarım daire dış çerçeve
+ tswRing(mInt, gxC, gyC, gzC+.001, .136, .144, silver, 0, [0,0,1], 28);
+
+ // 3. Üst kavisli ANALOG DEVİR SAATİ (0..7000 rpm: net beyaz çizgiler + 6-7 kırmızı bölge + ibre merkez pimi)
+ for(var ri=0;ri<=18;ri++){
+  var ra=1.35 - (ri/18)*2.70, isRed=ri>=14, maj=(ri%2===0);
+  var rc=isRed?[.98,.18,.14]:[.95,.96,.98];
+  tswBox(mInt, gxC-Math.sin(ra)*.114, gyC+Math.cos(ra)*.108, gzC+.004, maj?.006:.0035, maj?.016:.009, .003, rc, 0, isRed?.75:.55);
+ }
+ // Devir saati iç yay çizgisi
+ tswRing(mInt, gxC, gyC, gzC+.002, .096, .099, [.38,.40,.44], 0, [0,0,1], 24);
+
+ // 4. Merkez DİJİTAL HIZ & KM EKRANI (koyu LCD zemin + ince gümüş çerçeve + sol hararet / sağ yakıt barları)
+ tswBox(mInt, gxC, gyC+.026, gzC+.002, .122, .054, .004, [.30,.32,.36]);
+ tswBox(mInt, gxC, gyC+.026, gzC+.004, .112, .044, .003, [.08,.10,.09]);
+ tswBox(mInt, gxC, gyC+.026, gzC+.006, .088, .004, .002, [.45,.38,.24], 0, .45);
+ // Sol hararet & sağ yakıt dikey segment barları
+ tswBox(mInt, -.440, gyC+.012, gzC+.003, .016, .054, .003, [.12,.14,.16]);
+ tswBox(mInt, -.260, gyC+.012, gzC+.003, .016, .054, .003, [.12,.14,.16]);
+ for(var sb=0;sb<5;sb++){
+  tswBox(mInt, -.440, gyC-.008+sb*.010, gzC+.005, .011, .004, .002, sb===4?[.95,.22,.16]:[.45,.50,.55], 0, .35);
+  tswBox(mInt, -.260, gyC-.008+sb*.010, gzC+.005, .011, .004, .002, sb===0?[.95,.52,.12]:[.45,.50,.55], 0, .35);
+ }
+ // Alt uyarı ışıkları (sol sinyal, el freni/uyarı, sağ sinyal)
+ tswBox(mInt, gxC-.052, gyC-.028, gzC+.003, .020, .011, .002, [.06,.16,.08]);
+ tswBox(mInt, gxC,      gyC-.028, gzC+.003, .022, .011, .002, [.18,.04,.04]);
+ tswBox(mInt, gxC+.052, gyC-.028, gzC+.003, .020, .011, .002, [.06,.16,.08]);
+ tswBox(mSigL, gxC-.052, gyC-.028, gzC+.005, .018, .010, .002, [.18,1,.42], 0, 1);
+ tswBox(mHb,   gxC,      gyC-.028, gzC+.005, .020, .010, .002, [1,.18,.12], 0, 1);
+ tswBox(mSigR, gxC+.052, gyC-.028, gzC+.005, .018, .010, .002, [.18,1,.42], 0, 1);
+
+ // Direksiyon kolonu, pedallar, vites, el freni
+ tswTube(mInt,[[-.35,.84,-.54],[-.35,.94,-.28]],.034,.034,10,dashDark);
+ tswTube(mInt,[[-.37,.86,-.33],[-.51,.88,-.32]],.007,.007,6,dark);
+ tswTube(mInt,[[-.33,.86,-.33],[-.19,.88,-.32]],.007,.007,6,dark);
+ [-.47,-.35,-.24].forEach(function(px,pi){
+  tswBar(mInt,[px,.58,-.68],[px,.40,-.62],.007,dark);
+  tswRBox(mInt,px,.40,-.61,pi===2?.038:.052,pi===2?.088:.054,.016,.005,rubber);
+ });
+ tswRBox(mInt,0,.35,-.24,.18,.08,.28,.018,dashDark);
+ tswTube(mInt,[[0,.42,-.24],[0,.66,-.18]],.010,.010,8,dark);
+ tswRBox(mInt,0,.685,-.175,.046,.048,.046,.022,silver);
+ tswTube(mInt,[[0,.38,.12],[0,.49,.00]],.014,.014,8,dashDark);
+
+ // Açık gri kumaş başlıklı koltuklar
+ [-.35,.35].forEach(function(sx){
+  tswRBox(mInt,sx,.46,.14,.48,.12,.48,.032,seatGrey);
+  tswRBox(mInt,sx-.21,.49,.14,.07,.12,.46,.028,seatDark);
+  tswRBox(mInt,sx+.21,.49,.14,.07,.12,.46,.028,seatDark);
+  tswRBox(mInt,sx,.78,.36,.46,.54,.11,.034,seatGrey,.16);
+  tswRBox(mInt,sx,1.12,.41,.26,.17,.085,.038,seatGrey,.16);
+ });
+ tswRBox(mInt,0,.48,.90,1.32,.13,.46,.030,seatGrey);
+ tswRBox(mInt,0,.80,1.12,1.32,.52,.11,.032,seatGrey,.12);
+ [-.42,0,.42].forEach(function(hx){tswRBox(mInt,hx,1.11,1.16,.22,.14,.075,.032,seatGrey,.12)});
+ tswBox(mInt,0,.88,1.46,1.22,.024,.54,dashMid);
+
+ [-1,1].forEach(function(sg){
+  tswBox(mInt,sg*.72,.60,.12,.025,.50,1.68,dashLight);
+  tswRBox(mInt,sg*.70,.64,-.08,.055,.042,.34,.016,dashMid);
+  tswRBox(mInt,sg*.70,.72,-.36,.024,.032,.085,.006,chrome);
+ });
+ tswBox(mInt,0,c3RoofY(.40)-.035,.50,.96,.012,1.30,headliner);
+ [-.24,.24].forEach(function(vx){tswRBox(mInt,vx,c3RoofY(-.10)-.026,-.06,.30,.016,.11,.006,headliner)});
+ tswRBox(mInt,0,1.34,-.24,.20,.054,.022,.012,trim);
+ tswBox(mInt,0,1.34,-.228,.18,.042,.005,[.60,.68,.74]);
+ tswTube(mInt,[[0,1.36,-.23],[0,1.43,-.19]],.007,.007,6,dark);
+
+ // ================= 7. TEKERLEKLER & ÖN/ARKA SİLECEKLER =================
+ [[wx,zf],[-wx,zf],[wx,zr],[-wx,zr]].forEach(function(p){
+  var isL=p[0]<0;
+  if(WREC)WREC.push({x:p[0],y:wr,z:p[1],r:wr,w:.202,col:[.04,.04,.045],hub:[.84,.86,.90],cust:function(){return c3WheelMesh(isL)}});
+  else{c3Tyre(mTrim,isL,p[0],wr,p[1]);c3Hub(mTrim,isL,p[0],wr,p[1])}
+ });
+ var wL=upload(tswWiperBlade(.44)), wR=upload(tswWiperBlade(.40)), wB=upload(tswWiperBlade(.30));
+ function c3WipMat(idx,ang){
+  if(idx<2){
+   var px=idx===0?-.44:.06, a=0.14 + ang*1.32, c=Math.cos(a), s=Math.sin(a);
+   return mul(mul(trans(px,.902,-.848),rotX(-.84)),new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]));
+  }else{
+   var a2=0.06 + ang*1.52, c2=Math.cos(a2), s2=Math.sin(a2);
+   return mul(mul(trans(.06,.955,1.768),rotX(.58)),new Float32Array([c2,s2,0,0,-s2,c2,0,0,0,0,1,0,0,0,0,1]));
+  }
+ }
+
+ var mRpmNeedle=tswNeedle(.084,[.98,.22,.14]);
+ var mSpdBar=new Mesh(); tswBox(mSpdBar,0,0,0,.014,.014,.003,[.88,.78,.48],0,.80);
+ var mFlBar=new Mesh();  tswBox(mFlBar,0,0,0,.012,.006,.003,[.86,.74,.42],0,.80);
+ var mTmpBar=new Mesh(); tswBox(mTmpBar,0,0,0,.012,.006,.003,[.90,.44,.24],0,.80);
+
+ var o=upload(mBody);
+ o.ex=[
+  upload(mHood), upload(mFendF), upload(mFendR), upload(mDoors),
+  upload(mRoof), upload(mTail), upload(mFrontBumper), upload(mRearBumper),
+  upload(mGrille), upload(mHeadlights), upload(mTaillights),
+  upload(mMirrors), upload(mHandles), upload(mTrim), upload(mInt)
+ ];
+ o.glasses=[upload(gWind),upload(gRear),upload(gSide)];
+ o.lamp=[upload(ml)];
+ o.brkM=upload(mBrk);
+ o.revM=upload(mRev);
+ o.sigL=upload(mSigL);
+ o.sigR=upload(mSigR);
+ o.hbM=upload(mHb);
+ o.swm=upload(c3Steer());
+ o.swf=c3Swf;
+ o.rpmm=upload(mRpmNeedle);
+ o.rpmf=c3Rpmf;
+ o.spdm=upload(mSpdBar);
+ o.spdf=c3Spdf;
+ o.fuelm=upload(mFlBar);
+ o.fuelf=c3Fuelf;
+ o.tempm=upload(mTmpBar);
+ o.tempf=c3Tempf;
+ o.wips=[wL,wR,wB];
+ o.wipf=c3WipMat;
+ o.cockpit={x:-.35,y:1.15,z:.14};
+ return o;
+}
+
 // ================= ARABA MODELLERİ (sitedeki kartlardan) =================
 var CARD_BY_ID={};CARDS.forEach(function(c){CARD_BY_ID[c.id]=c});
 var RORDER={normal:1,rare:2,super_rare:3,ultra_rare:4,mythic:5,limited:6,blup:0};
@@ -1809,7 +2734,7 @@ function carDetail(m,k,d,W,hl,body,dark,sporty){var c=d.c,xs=W*.497,chrome=[.8,.
  [-1,1].forEach(function(sg){m.box(sg*W*.32,d.belt-.14,-hl-.03,.2,.09,.02,[.85,.88,.95],1);m.box(sg*W*.32,d.belt-.14,-hl-.015,.46,.2,.01,chrome)});
  // anten
  if(k==='sedan'||k==='hatch'||k==='suv')m.box(W*.3,d.roof+.4,c[2]-.2,.015,.8,.015,trim)}
-function buildCar(card){if(/^r12_/.test(card.id)&&typeof buildToros==='function')return buildToros(card);var k=carClass(card),d=CLS[k],m=new Mesh(),body=hexc(card.body||'#cc3333'),acc=hexc(card.acc||'#ffffff'),dark=[.05,.05,.06],glass=[.07,.1,.17],L=d.L,W=d.W,hl=L/2;
+function buildCar(card){if(/^r12_/.test(card.id)&&typeof buildToros==='function')return buildToros(card);if(card.id==='citroen_c3_2005'&&typeof buildCitroenC3==='function')return buildCitroenC3(card);var k=carClass(card),d=CLS[k],m=new Mesh(),body=hexc(card.body||'#cc3333'),acc=hexc(card.acc||'#ffffff'),dark=[.05,.05,.06],glass=[.07,.1,.17],L=d.L,W=d.W,hl=L/2;
  var sporty=(SPECS[card.id]||{}).hp>200||/rs|sti|gt|cosworth|spec/.test(card.id);
  if(k==='bike'){m.box(0,.55,0,.22,.28,1.5,body);m.box(0,.78,-.3,.3,.3,.7,body);m.box(0,.84,.35,.28,.12,.7,[.1,.1,.12]);m.box(0,1.1,.05,.38,.62,.28,[.12,.12,.16]);m.box(0,1.55,.05,.26,.26,.26,[.9,.75,.6]);
   m.box(0,.9,-.78,.7,.06,.06,dark);m.wheel(0,.32,-.65,.32,.14,10,dark);m.wheel(0,.32,.65,.32,.14,10,dark);m.box(0,.5,-.95,.12,.12,.06,[1,.95,.75],1);m.box(0,.7,.95,.14,.1,.06,[1,.1,.1],1);return upload(m)}
@@ -2334,7 +3259,7 @@ function mkTyre(r,w,hub){var m=new Mesh(),n=16,i;for(i=0;i<n;i++){var a0=i/n*6.2
 var carCache2={};
 function carOW(id){if(carCache2[id])return carCache2[id];var body,cd,ws;
  WREC=[];cd=CARD_BY_ID[id]||{id:id,name:id,body:'#c33',acc:'#fff',rarity:'normal'};body=buildCar(cd);ws=WREC;WREC=null;
- var uniq=[];ws.forEach(function(w){if(w.cust){w.t=tswWheelMesh(w.cust==='L');return}var k=w.r.toFixed(2)+'_'+w.w.toFixed(2);var f=uniq.filter(function(u){return u.k===k})[0];if(!f)uniq.push(f={k:k,m:mkTyre(w.r,Math.max(.14,w.w),w.hub)});w.t=f.m});
+ var uniq=[];ws.forEach(function(w){if(w.cust){w.t=(typeof w.cust==='function')?w.cust():tswWheelMesh(w.cust==='L');return}var k=w.r.toFixed(2)+'_'+w.w.toFixed(2);var f=uniq.filter(function(u){return u.k===k})[0];if(!f)uniq.push(f={k:k,m:mkTyre(w.r,Math.max(.14,w.w),w.hub)});w.t=f.m});
  return carCache2[id]={body:body,wh:ws}}
 function rotX(a){var c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1])}
 function rotY(a){var c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])}
@@ -2492,7 +3417,7 @@ var FARM=null;
 function owFarMesh(){var m=new Mesh(),r=rng(31),n=44;for(var i=0;i<n;i++){var a=i/n*6.2832,d=330+r()*50,h=90+r()*150,w=70+r()*60,x=Math.cos(a)*d,z=Math.sin(a)*d,
   c=SUM?[.36,.42,.4]:[.82,.86,.94],c2=SUM?[.3,.36,.36]:[.7,.75,.86];m.cone(x,-60,z,w,h+60,6,c,c2)}return upload(m)}
 // ===== ow2: Bolu D100 açık dünya, botlar, menü/yakıt arayüzü =====
-FONT5.J=['001','001','001','101','010'];
+FONT5.J=['001','001','001','101','010'];FONT5['3']=['111','001','111','001','111'];
 function OWDATA(){return MAPS[selMap].ow==='bolu'?owBoluData():OWD}
 function owBoluData(){var C=BOLUC,n=C.length,s=[0],i;for(i=1;i<n;i++)s.push(s[i-1]+Math.hypot(C[i][0]-C[i-1][0],C[i][1]-C[i-1][1]));var L=s[n-1],nz=mkNoise(91),
  prof=[[0,560],[.3,650],[.62,780],[.76,880],[.8,884],[.9,840],[1,790]];
