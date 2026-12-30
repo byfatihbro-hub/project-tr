@@ -5,7 +5,7 @@
 const crypto = require('crypto');
 
 module.exports = function (ctx) {
-    const { app, io, mongoose, express, MOD, Group, getAdmins, ADMIN_PIN, botPost, botWhisper, BOT } = ctx;
+    const { app, io, mongoose, express, MOD, Group, getAdmins, ADMIN_PIN, botPost, botWhisper, BOT, Message } = ctx;
     const lc = (s) => String(s == null ? '' : s).trim().toLowerCase();
     const S = mongoose.Schema;
     const Ban = mongoose.models.MagiBan || mongoose.model('MagiBan', new S({ user: String, until: Number, reason: String, ips: [String], at: { type: Number, default: Date.now } }));
@@ -78,7 +78,7 @@ module.exports = function (ctx) {
     function kickUser(name, message) {
         const k = lc(name);
         for (const s of io.sockets.sockets.values()) {
-            if (lc(s.username) === k) { try { s.emit('magi_banned', { message }); s.disconnect(true); } catch (e) {} }
+            if (lc(s.username) === k) { try { s.emit('banned_notice', { message }); s.emit('magi_banned', { message }); s.disconnect(true); } catch (e) {} }
         }
     }
     function ipsOfUser(name) {
@@ -100,6 +100,16 @@ module.exports = function (ctx) {
     }
     const lastRep = new WeakMap();
     io.on('connection', (socket) => {
+        // Mevcut "Raporla" menüsü (report_message) -> MAGI listesi. Cevabı moderation.js verir, burada cb yok.
+        const RLAB = { hakaret: 'Hakaret / taciz', tehdit: 'Tehdit / şantaj', cinsel: 'Cinsel içerik / taciz', cocuk: 'Çocuk güvenliği', uyusturucu: 'Uyuşturucu', spam: 'Spam / dolandırıcılık', kisisel: 'Kişisel bilgi paylaşımı', diger: 'Diğer' };
+        socket.on('report_message', async (d) => {
+            try {
+                if (!socket.username || !d || !d.msgId || !Message) return;
+                const m = await Message.findById(String(d.msgId)).lean();
+                if (!m) return;
+                await addReport({ user: m.username || m.user || m.sender, reason: RLAB[d.reason] || String(d.reason || 'Şikayet'), msg: m.text || m.message || m.content || '', room: m.roomId || m.room || socket.currentRoom, by: socket.username });
+            } catch (e) {}
+        });
         socket.on('magi_report', async (d, cb) => {
             try {
                 if (!socket.username || !d || typeof d !== 'object') return typeof cb === 'function' && cb({ ok: false });
