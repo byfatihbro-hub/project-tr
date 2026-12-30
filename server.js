@@ -455,6 +455,9 @@ function modAdminCommand(socket, text) {
 // 🛡️ Gelişmiş moderasyon (moderation.js): sunucu tarafı, API'siz, hata olursa mesaj yayınlanmaz
 const MOD = require('./moderation')({ io, mongoose, UserSession, Message, getAdmins: () => groupSettings.admins, botPost, botWhisper, BOT, canAccessRoom });
 
+// 🛰️ MAGI moderatör paneli (magi.js): ban, mute, şikayet listesi, grup durdurma. Panel: /mod.html (ADMIN_PIN ile girilir)
+const MAGI = require('./magi')({ app, io, mongoose, express, MOD, Group, getAdmins: () => groupSettings.admins, ADMIN_PIN, botPost, botWhisper, BOT });
+
 // 🎲 OyunBot
 const GAME_CARS = [['Toyota AE86', 190], ['Honda Civic EK9', 220], ['Nissan Silvia S15', 250], ['Mazda RX-7 FD', 260], ['Subaru Impreza WRX STI', 255], ['Mitsubishi Lancer Evo IX', 250], ['Nissan Skyline GT-R R34', 275], ['Toyota Supra A80', 285], ['Porsche 911 Carrera', 295], ['BMW M3 E46', 250], ['BMW M3 E92', 250], ['Renault Clio Williams', 215], ['Fiat 131 Abarth', 190], ['Ford Focus ST', 248], ['Renault Megane RS', 255], ['Ford Escort Cosworth', 230], ['Lamborghini Aventador', 350], ['Ferrari F40', 324], ['McLaren F1', 386], ['Bugatti Veyron', 407], ['Koenigsegg Jesko', 480], ['Tofaş Şahin', 150], ['Fiat Doğan', 150], ['Volkswagen Golf GTI Mk1', 180]];
 const GAME_REWARD_WIN = 3, GAME_REWARD_DUEL = 2, GAME_DAILY_REWARDS = 5;
