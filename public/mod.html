@@ -51,13 +51,67 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repe
 #ov input{background:#000;border:3px solid var(--o);color:var(--o2);font:700 22px "Courier New";padding:10px;text-align:center;width:min(300px,80vw);letter-spacing:6px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--o);color:#000;font-weight:800;padding:9px 16px;z-index:70;display:none;max-width:90vw;text-align:center}
 .demo{background:#3a0f00;color:#ff9a6b;text-align:center;font-size:12px;padding:4px;letter-spacing:1px}
+
+.tabs{display:flex;gap:0;margin:16px 8px 0}
+.tab{flex:1;border:3px solid var(--o);background:#000;color:var(--o);font:900 15px "Courier New",monospace;letter-spacing:2px;padding:10px 4px;cursor:pointer;text-align:center}
+.tab.on{background:var(--o);color:#000}
+.tab{font-size:13px}.tab small{display:block;font:700 10px "Courier New";letter-spacing:3px;opacity:.85}
+#gsec{display:none}
+.tri{display:flex;gap:6px;margin:14px 8px 0}
+.node{flex:1;border:3px solid var(--o);padding:8px 4px;text-align:center;cursor:pointer;background:#120a00;clip-path:polygon(0 0,100% 0,100% 82%,86% 100%,14% 100%,0 82%)}
+.node.on{background:var(--b);color:#001018}
+.node b{display:block;font:900 24px Arial,sans-serif}
+.node small{font:700 10px "Courier New";letter-spacing:2px}
+.gc{margin:10px 8px 0;border:3px solid var(--o);background:#0b0600;position:relative}
+.gc.p{border-color:#ff5a4d;background:#1a0504}
+.gh{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 10px 4px;gap:8px}
+.gh b{color:#fff;font:800 18px Arial,sans-serif}
+.gh i{display:block;font:700 11px "Courier New";letter-spacing:1px;color:var(--o);font-style:normal;margin-top:2px}
+.gk{font:900 26px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;color:#6bff9a;border:2px solid #6bff9a;padding:2px 6px;letter-spacing:2px}
+.gc.p .gk{color:#ff5a4d;border-color:#ff5a4d}
+.gb{display:flex;gap:0;margin-top:6px}
+.gb button{flex:1;border:0;border-top:3px solid var(--o);border-right:3px solid var(--o);background:#000;color:var(--o2);font:900 14px "Courier New",monospace;letter-spacing:1px;padding:13px 2px;cursor:pointer}
+.gb button:last-child{border-right:0}
+.gb button.st{background:var(--b);color:#001018}
+.gb button.cl{background:#3a0f00;color:#ff8a6b}
+.gb button.cf{background:#ff3b2e;color:#000}
+.gb button:active{filter:brightness(1.5)}
+.allb{display:flex;gap:8px;margin:12px 8px 0}
+.allb button{flex:1;border:3px solid #ff5a4d;background:#000;color:#ff5a4d;font:900 14px "Courier New";letter-spacing:1px;padding:12px 4px;cursor:pointer}
+.allb button.go{border-color:#6bff9a;color:#6bff9a}
+.allb button.cf{background:#ff3b2e;color:#000}
+
+body{padding-bottom:86px}
+#chat{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(560px,100%);z-index:55;background:#000;border-top:3px solid var(--o)}
+#chh{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font:900 14px "Courier New",monospace;letter-spacing:3px;color:var(--o2);cursor:pointer;background:repeating-linear-gradient(135deg,#1a0e00 0 10px,#000 10px 20px)}
+#chh i{font-style:normal;font-size:10px;letter-spacing:2px;color:#6bff9a;margin-left:8px}
+#chb{display:none}
+#chm{height:26vh;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:7px}
+.mg,.me{max-width:88%;padding:7px 10px;font:700 14px/1.4 "Courier New",monospace;white-space:pre-wrap;word-break:break-word}
+.mg{align-self:flex-start;background:var(--b);color:#001018;border:2px solid var(--o);background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.1) 0 1px,transparent 1px 3px)}
+.mg small{display:block;font-size:10px;letter-spacing:2px;opacity:.7;margin-bottom:2px}
+.me{align-self:flex-end;border:2px solid var(--o);color:var(--o2);background:#120a00}
+#chi{display:flex;border-top:2px solid var(--o)}
+#chi input{flex:1;min-width:0;background:#000;border:0;color:#fff;font:700 15px "Courier New",monospace;padding:12px 10px;outline:0}
+#chi button{border:0;border-left:2px solid var(--o);background:#000;color:var(--o2);font:900 13px "Courier New",monospace;padding:0 11px;cursor:pointer}
+#chi button.on{background:var(--o);color:#000}
+.nm{display:flex;gap:6px;align-items:center}
 </style></head><body>
-<div id="ov"><h2>認証</h2><div style="letter-spacing:3px;font-size:13px">MODERATÖR PIN</div><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="chip on" id="go">GİRİŞ // 承認</button><div style="font-size:12px;opacity:.7;text-align:center">Sunucu bağlı değilse DEMO modunda açılır.</div></div>
+<div id="ov"><h2>認証</h2><div style="letter-spacing:3px;font-size:13px">MODERATÖR PIN</div><input id="mname" type="text" autocomplete="off" placeholder="ADIN (örn. Fatih)" style="letter-spacing:2px;font-size:18px"><div class="nm"><button class="chip on" id="tBey">BEY</button><button class="chip" id="tHan">HANIM</button></div><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><button class="chip on" id="go">GİRİŞ // 承認</button><div style="font-size:12px;opacity:.7;text-align:center">Sunucu bağlı değilse DEMO modunda açılır.</div></div>
 <div class="haz"></div>
 <div class="bar"><a href="index.html">←</a><span>MAGI // BAN KONSEYİ</span><span id="cnt">0</span></div>
 <div class="haz s"></div>
 <div class="title">TR SİSTEMİ — RAPOR DEĞERLENDİRME<small>MAGI SYSTEM // TR HUB // AGENT COUNCIL</small></div>
 <div id="dm" class="demo" style="display:none">DEMO MODU — SUNUCU BAĞLI DEĞİL, ÖRNEK VERİ</div>
+<div class="tabs"><div class="tab on" id="tR">RAPORLAR<small>提訴 // ŞİKAYET</small></div><div class="tab" id="tG">GRUPLAR<small>稼働 // AKTİF</small></div><div class="tab" id="tB">BANLILAR<small>禁止 // LİSTE</small></div></div>
+<div id="bsec" style="display:none"><div class="strip" style="margin-top:12px;font-size:18px">禁止 &nbsp;BAN / MUTE LİSTESİ</div><div id="blist"></div></div>
+<div id="gsec">
+ <div class="tri"><div class="node on" data-t="all"><small>MELCHIOR · 1</small><b id="nA">0</b><small>HEPSİ</small></div><div class="node" data-t="chat"><small>BALTHASAR · 2</small><b id="nC">0</b><small>SOHBET</small></div><div class="node" data-t="voice"><small>CASPER · 3</small><b id="nV">0</b><small>SES / OYUN</small></div></div>
+ <div class="allb"><button id="aStop">TÜMÜNÜ DURDUR</button><button id="aGo" class="go">TÜMÜNÜ BAŞLAT</button></div>
+ <div class="strip" style="margin-top:12px;font-size:18px">稼働中 &nbsp;AKTİF GRUPLAR</div>
+ <div id="glist"></div>
+</div>
+<div id="rsec">
 <div class="row2"><div class="kan">提訴</div><div class="kan">決議</div></div>
 <div class="info"><div><div class="code" id="code">CODE:000</div><div class="meta" id="meta">FILE:—<br>SEBEP:—<br>EX_MODE:OFF<br>PRIORITY:—</div></div>
 <div class="stamp" id="stamp"><div id="stx">審議中</div></div></div>
@@ -74,8 +128,10 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repe
  <div class="lbl" style="margin-top:6px">IP BANI</div><button class="chip on" id="ipb">IP DE BANLA: AÇIK</button></div>
 <div class="strip">支援 &nbsp;MOD&nbsp; 待命</div>
 <div class="list" id="list"></div>
+</div>
 <div class="foot">DAVIS HUB // AGENT COUNCIL</div>
 <div class="haz" style="margin-top:14px"></div>
+<div id="chat"><div id="chh"><span>MAGI // KONUŞ<i id="chs2">● ÇEVRİMİÇİ</i></span><b id="chx">▲</b></div><div id="chb"><div id="chm"></div><div id="chi"><input id="chq" placeholder="MAGI'ye yaz... (yardım)" autocomplete="off"><button id="chs">GÖNDER</button><button id="chk" style="display:none">🎤</button><button id="chv" class="on">🔊</button></div></div></div>
 <div id="toast"></div>
 <script>
 (function(){
@@ -105,11 +161,85 @@ function act(a){
 $('bBan').onclick=function(){act('ban')};$('bMute').onclick=function(){act('mute')};$('bNo').onclick=function(){act('dismiss')};
 document.querySelectorAll('.chip[data-h]').forEach(function(c){c.onclick=function(){document.querySelectorAll('.chip[data-h]').forEach(function(x){x.classList.remove('on')});c.classList.add('on');hours=+c.dataset.h}});
 $('ipb').onclick=function(){ipOn=!ipOn;$('ipb').classList.toggle('on',ipOn);$('ipb').textContent='IP DE BANLA: '+(ipOn?'AÇIK':'KAPALI');render()};
-function load(){api('/api/mod/reports').then(function(d){demo=false;$('dm').style.display='none';reps=d.reports||d||[];sel=reps.length?0:-1;$('ov').style.display='none';render()}).catch(function(e){if(e.message==='pin'){toast('PIN yanlış');return}demo=true;$('dm').style.display='block';reps=DEMO.slice();sel=0;$('ov').style.display='none';render()})}
+function load(){api('/api/mod/reports').then(function(d){demo=false;$('dm').style.display='none';reps=d.reports||d||[];sel=reps.length?0:-1;$('ov').style.display='none';render();afterIn()}).catch(function(e){if(e.message==='pin'){toast('PIN yanlış');return}demo=true;$('dm').style.display='block';reps=DEMO.slice();sel=0;$('ov').style.display='none';render();afterIn()})}
 $('go').onclick=function(){PIN=$('pin').value;sessionStorage.setItem('modpin',PIN);load()};
 $('pin').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click()});
 if(location.search.indexOf('demo')>=0){demo=true;$('dm').style.display='block';reps=DEMO.slice();sel=0;$('ov').style.display='none';render()}
 else if(PIN){load()}
 render();
+// ---- MAGI SOHBET + SES ----
+document.addEventListener('pointerdown',function(){window.__ua=1;if(pendSay){var p=pendSay;pendSay=null;speak(p)}});var MN=localStorage.getItem('modname')||'',MT=localStorage.getItem('modtitle')||'bey',voiceOn=localStorage.getItem('modvoice')!=='0',greeted=false,pendSay=null;
+function nameFull(){return (MN||'Yönetici')+(MN?' '+MT:'')}
+var VOX=null,spkOK=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+function pickVox(){if(!spkOK)return;var vs=speechSynthesis.getVoices()||[];VOX=vs.filter(function(v){return /^tr/i.test(v.lang)})[0]||null}
+if(spkOK){pickVox();if(speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',pickVox);else speechSynthesis.onvoiceschanged=pickVox}
+function speak(t,force){if(!spkOK){setSt('SES YOK');return false}if(!voiceOn&&!force)return false;
+ try{var clean=String(t).replace(/[^\p{L}\p{N}\s.,!?:;'-]/gu,' ').replace(/\s+/g,' ').trim();var parts=clean.match(/[^.!?]+[.!?]*/g)||[clean];
+  speechSynthesis.cancel();if(speechSynthesis.resume)speechSynthesis.resume();
+  setTimeout(function(){parts.forEach(function(p,i){if(!p.trim())return;var u=new SpeechSynthesisUtterance(p.trim());u.lang='tr-TR';u.rate=.95;u.pitch=.8;u.volume=1;if(VOX)u.voice=VOX;if(i===0)u.onstart=function(){setSt('● KONUŞUYOR')};if(i===parts.length-1)u.onend=function(){setSt('● ÇEVRİMİÇİ')};u.onerror=function(e){var er=e&&e.error||'?';if(er==='interrupted'||er==='canceled')return;setSt('SES HATASI: '+er);setTimeout(function(){setSt('● ÇEVRİMİÇİ')},4000)};speechSynthesis.speak(u)})},80);return true}catch(e){setSt('SES HATASI');return false}}
+function setSt(t){var e=$('chs2');if(e)e.textContent=t}
+function chAdd(cls,t){var m=$('chm'),d=document.createElement('div');d.className=cls;if(cls==='mg'){d.innerHTML='<small>MAGI <u style="cursor:pointer;margin-left:8px">▶ DİNLE</u></small>'+esc(t);d.querySelector('u').onclick=function(ev){ev.stopPropagation();if(!speak(t,true))toast('Bu tarayıcıda ses yok. Chrome ile aç.')}}else d.textContent=t;m.appendChild(d);m.scrollTop=m.scrollHeight}
+function magi(t,sp){chAdd('mg',t);if(sp!==false)speak(t)}
+function summary(){var n=reps.length,top=reps.slice().sort(function(a,b){return (b.n||1)-(a.n||1)})[0],act=groups.filter(function(g){return !g.paused}).length,pz=groups.filter(function(g){return g.paused}).length;
+ var t='Bekleyen rapor: '+n+'.';if(top)t+=' En çok şikayet edilen: '+top.user+', '+(top.n||1)+' kişi, sebep: '+top.reason+'.';else t+=' Şu an inceleme bekleyen kimse yok.';
+ if(groups.length)t+=' Aktif grup: '+act+', durdurulmuş: '+pz+'.';return t}
+function greet(){if(greeted)return;greeted=true;var h=new Date().getHours(),g=h<6?'İyi geceler':h<12?'Günaydın':h<18?'İyi günler':'İyi akşamlar';
+ var UA=(navigator.userActivation&&navigator.userActivation.hasBeenActive)||window.__ua;var t='Merhaba '+nameFull()+', hoş geldiniz. '+g+'. MAGI sistemi çevrimiçi. Günlük raporlar şunlar: '+summary();if(UA)magi(t);else{pendSay=t;magi(t,false)}}
+function local(q){var s=q.toLowerCase().replace(/İ/g,'i');
+ if(/yardım|yardim|komut/.test(s))return 'Sorabileceklerin: rapor, özet, en çok şikayet, grup, aktif grup, durdurulan, selam. Ban, mute ve durdurma işlemlerini güvenlik için düğmelerden yaparsın.';
+ if(/en çok|en cok|kim/.test(s)){var top=reps.slice().sort(function(a,b){return (b.n||1)-(a.n||1)})[0];return top?top.user+' en çok şikayet edilen. '+(top.n||1)+' kişi bildirdi. Sebep: '+top.reason+'.':'Bekleyen rapor yok.'}
+ if(/rapor|özet|ozet|durum/.test(s))return summary();
+ if(/durdurulan|donuk/.test(s)){var p=groups.filter(function(g){return g.paused}).map(function(g){return g.name});return p.length?'Durdurulan gruplar: '+p.join(', ')+'.':'Durdurulmuş grup yok.'}
+ if(/grup|oda|aktif/.test(s)){return groups.length?'Gruplar: '+groups.map(function(g){return g.name+' ('+(g.members||0)+' kişi'+(g.paused?', durdurulmuş':'')+')'}).join('; ')+'.':'Grup bilgisi yok. GRUPLAR sekmesini açıp yenile.'}
+ if(/sil|ban at|banla|durdur|kapat|mute/.test(s))return 'Bu işlemi düğmelerle yapıyorsun, yanlışlıkla bir şey olmasın. RAPORLAR sekmesinde BAN, MUTE ve AFFET, GRUPLAR sekmesinde DURDUR ve KAPAT var.';
+ if(/selam|merhaba|nasıl|nasil/.test(s))return 'Selam '+nameFull()+'. Emrinizdeyim.';
+ return null}
+function ask(q){chAdd('me',q);var l=local(q);if(l){setTimeout(function(){magi(l)},250);return}
+ if(demo){setTimeout(function(){magi('Bunu anlayamadım. "yardım" yaz.')},250);return}
+ api('/api/mod/chat',{msg:q,name:nameFull()}).then(function(d){magi(d.reply||'...')}).catch(function(){magi('Bunu anlayamadım. "yardım" yaz.')})}
+function send(){var q=$('chq').value.trim();if(!q)return;$('chq').value='';ask(q)}
+$('chs').onclick=send;$('chq').addEventListener('keydown',function(e){if(e.key==='Enter')send()});
+$('chh').onclick=function(){var o=$('chb').style.display==='block';$('chb').style.display=o?'none':'block';$('chx').textContent=o?'▲':'▼';if(!o){$('chm').scrollTop=1e9;if(pendSay){speak(pendSay);pendSay=null}}};
+$('chv').onclick=function(){voiceOn=!voiceOn;localStorage.setItem('modvoice',voiceOn?'1':'0');$('chv').classList.toggle('on',voiceOn);$('chv').textContent=voiceOn?'🔊':'🔇';if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();else speak('Ses açık.',true)};
+$('chv').classList.toggle('on',voiceOn);$('chv').textContent=voiceOn?'🔊':'🔇';
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){$('chk').style.display='block';$('chk').onclick=function(){try{var rc=new SR();rc.lang='tr-TR';rc.onresult=function(e){var t=e.results[0][0].transcript;$('chq').value=t;send()};rc.start();$('chk').classList.add('on');rc.onend=function(){$('chk').classList.remove('on')}}catch(e){}}}
+$('mname').value=MN;$('tBey').onclick=function(){MT='bey';$('tBey').classList.add('on');$('tHan').classList.remove('on')};$('tHan').onclick=function(){MT='hanım';$('tHan').classList.add('on');$('tBey').classList.remove('on')};
+if(MT==='hanım'){$('tHan').classList.add('on');$('tBey').classList.remove('on')}
+function afterIn(){MN=($('mname').value||MN||'').trim();localStorage.setItem('modname',MN);localStorage.setItem('modtitle',MT);
+ if(demo){groups=GDEMO.map(function(x){return Object.assign({},x)});greet()}else api('/api/mod/groups').then(function(d){groups=d.groups||d||[]}).catch(function(){}).then(greet)}
+
+// ---- GRUPLAR ----
+var groups=[],gf='all',GDEMO=[{id:'g1',name:'Genel Sohbet',type:'chat',members:14,paused:false,at:Date.now()-6e4},{id:'g2',name:'Bolu Dağı Yarışı',type:'voice',members:5,paused:false,at:Date.now()-2e5},{id:'g3',name:'Gizli Kanka',type:'chat',members:4,paused:false,at:Date.now()-9e5},{id:'g4',name:'Sesli Oda 1',type:'voice',members:3,paused:false,at:Date.now()-4e5}];
+function ago(t){var m=Math.round((Date.now()-t)/6e4);return m<1?'ŞİMDİ':m<60?m+' DK ÖNCE':Math.round(m/60)+' SA ÖNCE'}
+function gRender(){var l=$('glist');l.innerHTML='';var c=0,v=0;groups.forEach(function(g){if(g.type==='chat')c++;else v++});
+ $('nA').textContent=groups.length;$('nC').textContent=c;$('nV').textContent=v;
+ groups.filter(function(g){return gf==='all'||(gf==='chat'?g.type==='chat':g.type!=='chat')}).forEach(function(g){var d=document.createElement('div');d.className='gc'+(g.paused?' p':'');
+  d.innerHTML='<div class="gh"><div><b>'+esc(g.name)+'</b><i>'+(g.type==='chat'?'SOHBET':'SES / OYUN')+' // '+(g.members||0)+' KİŞİ // '+ago(g.at||Date.now())+'</i></div><div class="gk">'+(g.paused?'停止':'稼働')+'</div></div><div class="gb"></div>';
+  var b=d.querySelector('.gb');
+  function mk(t,cls,fn){var x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=fn;b.appendChild(x);return x}
+  if(g.paused)mk('▶ DEVAM','st',function(){gAct(g,'resume')});else mk('⏸ DURDUR','',function(){gAct(g,'pause')});
+  var kb=mk('✖ KAPAT','cl',function(){if(kb.dataset.c){gAct(g,'close')}else{kb.dataset.c=1;kb.textContent='EMİN MİSİN?';kb.className='cf';setTimeout(function(){kb.dataset.c='';kb.textContent='✖ KAPAT';kb.className='cl'},3000)}});
+  l.appendChild(d)});
+ if(!l.children.length)l.innerHTML='<div class="meta" style="text-align:center;padding:20px">待命 // AKTİF GRUP YOK</div>'}
+function gDone(g,a){if(a==='close')groups=groups.filter(function(x){return x.id!==g.id});else g.paused=(a==='pause');gRender()}
+function gAct(g,a){if(demo){toast('DEMO: '+a.toUpperCase()+' → '+g.name);gDone(g,a);return}
+ api('/api/mod/group',{id:g.id,action:a}).then(function(){toast('Tamam: '+g.name+' '+a);gDone(g,a)}).catch(function(e){toast(e.message==='pin'?'PIN yanlış':'Sunucu hatası')})}
+function gAll(a){var go=function(){groups.forEach(function(g){if(a==='pause'||a==='resume')g.paused=(a==='pause')});gRender();toast(a==='pause'?'TÜM GRUPLAR DURDURULDU':'TÜM GRUPLAR BAŞLADI')};
+ if(demo){go();return}api('/api/mod/group-all',{action:a}).then(go).catch(function(e){toast('Sunucu hatası')})}
+function gLoad(){if(demo){if(!groups.length)groups=GDEMO.map(function(x){return Object.assign({},x)});gRender();return}
+ api('/api/mod/groups').then(function(d){groups=d.groups||d||[];gRender()}).catch(function(){})}
+var aS=$('aStop'),cfT;aS.onclick=function(){if(aS.dataset.c){aS.dataset.c='';aS.textContent='TÜMÜNÜ DURDUR';aS.classList.remove('cf');gAll('pause')}else{aS.dataset.c=1;aS.textContent='EMİN MİSİN? (ACİL DURUM)';aS.classList.add('cf');setTimeout(function(){aS.dataset.c='';aS.textContent='TÜMÜNÜ DURDUR';aS.classList.remove('cf')},3000)}};
+$('aGo').onclick=function(){gAll('resume')};
+document.querySelectorAll('.node').forEach(function(n){n.onclick=function(){document.querySelectorAll('.node').forEach(function(x){x.classList.remove('on')});n.classList.add('on');gf=n.dataset.t;gRender()}});
+var BDEMO=[{user:'trol_01',type:'ban',until:0},{user:'spam_hesap',type:'mute',until:Date.now()+36e5}];
+function bLoad(){if(demo){bRender(BDEMO.slice());return}api('/api/mod/bans').then(function(d){bRender(d.bans||[])}).catch(function(){})}
+function bRender(a){var l=$('blist');l.innerHTML='';if(!a.length){l.innerHTML='<div class="meta" style="text-align:center;padding:20px">待命 // LİSTE BOŞ</div>';return}
+ a.forEach(function(x){var d=document.createElement('div');d.className='gc'+(x.type==='ban'?' p':'');d.innerHTML='<div class="gh"><div><b>'+esc(x.user)+'</b><i>'+(x.type==='ban'?'BAN':'MUTE')+' // '+(x.until?'BİTİŞ: '+new Date(x.until).toLocaleString('tr-TR'):'KALICI')+'</i></div><div class="gk">'+(x.type==='ban'?'禁':'黙')+'</div></div><div class="gb"></div>';
+  var b=document.createElement('button');b.textContent='KALDIR (AFFET)';b.className='st';b.onclick=function(){if(demo){BDEMO=BDEMO.filter(function(y){return y!==x});toast('DEMO: kaldırıldı');bRender(BDEMO.slice());return}api('/api/mod/unban',{user:x.user,type:x.type}).then(function(){toast('Kaldırıldı: '+x.user);bLoad()}).catch(function(){toast('Sunucu hatası')})};d.querySelector('.gb').appendChild(b);l.appendChild(d)})}
+function tab(t){$('tR').classList.toggle('on',t==='r');$('tG').classList.toggle('on',t==='g');$('tB').classList.toggle('on',t==='b');$('rsec').style.display=t==='r'?'block':'none';$('gsec').style.display=t==='g'?'block':'none';$('bsec').style.display=t==='b'?'block':'none';if(t==='g')gLoad();if(t==='b')bLoad()}
+$('tR').onclick=function(){tab('r')};$('tG').onclick=function(){tab('g')};$('tB').onclick=function(){tab('b')};
+if(demo)afterIn();
+setInterval(function(){if($('gsec').style.display==='block'&&!demo)gLoad()},8000);
+if(location.search.indexOf('g')>=0&&location.search.indexOf('demo')>=0)tab('g');
 })();
 </script></body></html>
