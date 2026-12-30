@@ -1449,7 +1449,7 @@
             if (e.target === document.getElementById('garageOverlay')) closeGarageModal();
             
             if (!e.target.classList.contains('msg-options-btn')) {
-                document.querySelectorAll('.msg-options-menu').forEach(menu => { menu.classList.remove('show-menu'); });
+                closeMsgMenus();
             }
         });
 
@@ -1616,6 +1616,7 @@
         }
         socket.on('profile_rejected', (d) => { alert((d && d.message) || 'Bu içerik kabul edilmedi.'); });
         socket.on('banned_notice', (d) => { alert((d && d.message) || 'Hesabın kapatıldı.'); });
+        socket.on('magi_notice', (d) => { try { if (d && d.text) alert(d.text); } catch (e) {} });
 
         function updatePinnedBar() {
             const bar = document.getElementById('pinnedBar');
@@ -1675,11 +1676,30 @@
             }
         }
 
+        // ⋮ menüsü: mesajların arkasında kalmasın ve kesilmesin diye açılınca body'ye taşınır, ekrana göre konumlanır
+        function closeMsgMenus() {
+            document.querySelectorAll('.msg-options-menu').forEach(menu => {
+                menu.classList.remove('show-menu');
+                if (menu._home) { try { menu._home.appendChild(menu); } catch (e) {} menu._home = null; }
+                menu.style.cssText = '';
+            });
+        }
         function toggleMsgOptions(btn, event) {
             event.stopPropagation();
-            document.querySelectorAll('.msg-options-menu').forEach(menu => { if (menu !== btn.nextElementSibling) menu.classList.remove('show-menu'); });
-            const menu = btn.nextElementSibling;
-            menu.classList.toggle('show-menu');
+            const menu = btn._menu || btn.nextElementSibling;
+            if (!menu) return;
+            btn._menu = menu;
+            const wasOpen = menu.classList.contains('show-menu');
+            closeMsgMenus();
+            if (wasOpen) return;
+            menu._home = menu.parentNode;
+            document.body.appendChild(menu);
+            menu.classList.add('show-menu');
+            const rc = btn.getBoundingClientRect(), mw = menu.offsetWidth || 160, mh = menu.offsetHeight || 140;
+            const left = Math.min(Math.max(8, rc.right - mw), window.innerWidth - mw - 8);
+            let top = rc.bottom + 4;
+            if (top + mh > window.innerHeight - 8) top = Math.max(8, rc.top - mh - 4);
+            menu.style.cssText = 'position:fixed;left:' + left + 'px;top:' + top + 'px;right:auto;z-index:100000;';
         }
 
         function displayMessage(msg) {
@@ -1772,7 +1792,7 @@
             document.getElementById('replyingToText').textContent = text;
             document.getElementById('replyPreview').classList.remove('hidden');
             document.getElementById('messageInput').focus();
-            document.querySelectorAll('.msg-options-menu').forEach(menu => menu.classList.remove('show-menu'));
+            closeMsgMenus();
         }
 
         function escapeHtml(text) { 
