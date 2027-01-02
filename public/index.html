@@ -246,6 +246,9 @@
             <div class="nav-item" onclick="openModModal()" style="background: rgba(255, 90, 90, 0.2); border-color: #ff5a5a;">
                 <span>🔧 Modifiye Garajı</span>
             </div>
+            <div class="nav-item" onclick="openGar3d()" style="background: rgba(190, 120, 255, 0.22); border-color: #c07cff;">
+                <span>🎨 Dış Modifiye (3D)</span>
+            </div>
             <div class="nav-item" onclick="openExModal()" style="background: rgba(255, 170, 40, 0.2); border-color: #ffaa28;"><span>🔊 Egzoz Dükkânı</span></div>
             <div class="nav-item" onclick="openPwModal()" style="background: rgba(120, 220, 255, 0.15); border-color: #78dcff;"><span>🔐 Şifre</span></div>
             <div class="nav-item" onclick="openEcoModal()" style="background: rgba(255, 140, 60, 0.2); border-color: #ff8c3c;">
@@ -260,6 +263,9 @@
             <div class="nav-item" onclick="openLbModal()" style="background: rgba(255, 215, 0, 0.15); border-color: #ffd54a;"><span>🏆 Haftalık Sıralama</span></div>
             <div class="nav-item" onclick="location.href='/touge3d.html'" style="background: rgba(120, 90, 255, 0.2); border-color: #8a6bff;"><span>🏎️ Touge 3D (Deneme)</span></div>
             <div class="nav-item" onclick="location.href='/bolu3d.html'" style="background: rgba(255, 170, 40, 0.18); border-color: #ffb52e;"><span>🏔️ Bolu 3D (Arkadaşlarla)</span></div>
+            <div class="nav-item" onclick="location.href='/bolu3d.html?gorev=1'" style="background: rgba(224, 72, 47, 0.18); border-color: #e0482f;"><span>⛰️ Etaplar ve görevler (3D)</span></div>
+            <div class="nav-item" onclick="location.href='/bolu3d.html?bulusma=1'" style="background: rgba(47, 111, 224, 0.20); border-color: #2f6fe0;"><span>🅿️ Araç buluşması (3D)</span></div>
+            <div class="nav-item" onclick="location.href='/ralli.html'" style="background: rgba(216, 65, 47, 0.20); border-color: #d8412f;"><span>🏁 Ralli: Yol Notu</span></div>
             <div class="nav-item" onclick="location.href='/kusbakisi.html'" style="background: rgba(255, 150, 60, 0.2); border-color: #ff9a3c;"><span>🏔️ Kuşbakışı Touge</span></div>
   <div class="nav-item" onclick="location.href='/touge.html'" style="background: rgba(80, 170, 255, 0.2); border-color: #50aaff;">
                 <span>❄️ Kış Touge (Yarış)</span>
@@ -372,6 +378,7 @@
                 <button class="close-btn" onclick="closeMod()">×</button>
                 <h3 style="margin:0">🔧 Modifiye Garajı</h3>
                 <div style="font-size:12px;opacity:.8;margin-top:4px">Puanın: <b id="modPoints">0</b> · Kalıcı, sadece Touge oyunlarında senin arabana işler.</div>
+                <button type="button" class="mk-btn" style="background:linear-gradient(90deg,#8a5bff,#c05cff);padding:12px;font-size:14px;margin-top:8px" onclick="openGar3d(modSel)">🎨 Dış Modifiye (3D): tampon, jant, kaplama, varex, koku</button>
                 <div id="modMsg" style="font-size:12px;color:#ffc107;min-height:16px;margin-top:4px"></div>
                 <div id="modBody"></div>
             </div>
@@ -1087,6 +1094,10 @@
                 body.appendChild(row);
                 if (modSel === id) {
                     const box = document.createElement('div'); box.style.padding = '4px 6px';
+                    const g3 = document.createElement('button'); g3.type = 'button'; g3.className = 'mk-btn'; g3.style.cssText = 'background:#8a5bff;padding:10px;font-size:13px'; g3.textContent = '🎨 Bu arabanın dış görünüşünü değiştir (3D)';
+                    g3.onclick = (e) => { e.stopPropagation(); openGar3d(id); }; box.appendChild(g3);
+                    const g4 = document.createElement('button'); g4.type = 'button'; g4.className = 'mk-btn'; g4.style.cssText = 'background:#e07a1f;padding:10px;font-size:13px;margin-top:6px'; g4.textContent = '🔧 Motor pazarı, dyno, bakım (3D)';
+                    g4.onclick = (e) => { e.stopPropagation(); openGar3d(id, 1); }; box.appendChild(g4);
                     Object.keys(MOD_UI).forEach(p => {
                         const lv = m[p] || 0, cost = modState.parts && modState.parts[p] ? modState.parts[p].cost : [];
                         let pips = ''; for (let i = 0; i < 3; i++) pips += '<span class="pip' + (i < lv ? ' f' : '') + '"></span>';
@@ -2237,6 +2248,7 @@
         if (s) { const t = document.createElement('div'); t.style.cssText = 'width:100%;text-align:center;font-weight:bold'; t.textContent = '⭐'.repeat(s) + ' +%' + (7 * s) + ' güç'; act.appendChild(t); }
         if (n >= SYNTH_NEED && s < SYNTH_MAX) act.appendChild(btn('⭐ Sentezle', '', () => { lb.classList.add('hidden'); open('synth'); }));
         if (n >= 2) act.appendChild(btn('🏪 Sat / Pazara koy', 'blue', () => { lb.classList.add('hidden'); open('sell', c.id); }));
+        if (n >= 1) act.appendChild(btn('🎨 3D Modifiye', 'blue', () => { lb.classList.add('hidden'); openGar3d(c.id); }));
         if (act.childNodes.length) lb.appendChild(act);
     };
 
@@ -2451,7 +2463,7 @@
       if (exSel === id) exState.cat.forEach(function(e){
         var d = document.createElement('div'); d.className = 'exo';
         d.innerHTML = '<div><b>' + escapeHtml(e.name) + '</b><div style="font-size:11px;opacity:.75">' + escapeHtml(e.snd) + '<br>Hızlanma +%' + (e.pw * 100).toFixed(1).replace('.0', '') + (e.top ? ' · Tepe hız +%' + (e.top * 100).toFixed(1).replace('.0', '') : '') + '</div></div>';
-        var b = document.createElement('button'); b.textContent = cur === e.id ? 'Takılı ✓' : e.price + ' P'; b.disabled = cur === e.id;
+        var b = document.createElement('button'); b.textContent = cur === e.id ? 'Takılı ✓' : e.ozel ? (e.acik ? 'Tak (bedava)' : '🔒 Şampiyona özel') : e.price + ' P'; b.disabled = cur === e.id || (e.ozel && !e.acik); if (e.ozel) d.style.cssText = 'border:1px solid #35e0a8;background:linear-gradient(90deg,rgba(20,190,140,.20),rgba(40,120,255,.20))';
         b.onclick = function(ev){ ev.stopPropagation(); socket.emit('exhaust_buy', { car: id, id: e.id }, function(r){
           var m = document.getElementById('exMsg');
           if (r && r.success) { myPoints = r.points; setPointsUi(); exState.mods = r.mods || exState.mods; try { localStorage.setItem('project_tr_mods_v1_' + myUsername, JSON.stringify(exState.mods)); } catch (er) {} m.textContent = '✅ ' + r.note; exRender(); }
@@ -2461,6 +2473,56 @@
       });
     });
   }
+})();
+</script>
+<!-- ===================== 🎨 DIŞ MODİFİYE GARAJI (3D) ===================== -->
+<style>
+#gar3dOv{position:fixed;inset:0;z-index:4500;display:none;background:#0a0d16;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#gar3dOv.on{display:block}
+body.gar3d-on #i18nSel{display:none!important}
+#gar3dOv iframe{width:100%;height:100%;border:0;display:block;background:#0a0d16}
+#gar3dLd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:#fff;font-weight:800;font-size:17px;background:#0a0d16}
+#gar3dLd button{min-height:44px;padding:0 20px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+</style>
+<div id="gar3dOv"><div id="gar3dLd"><span id="gar3dTx">🔧 Garaj açılıyor…</span><button type="button" onclick="closeGar3d()">Vazgeç</button></div></div>
+<script>
+(function(){
+  // Garaj, oyunun kendi sayfasıdır (bolu3d.html?garaj=araba). Siteden çıkmadan bu pencerede açılır ve sitenin bağlantısını kullanır.
+  var ov = document.getElementById('gar3dOv'), ld = document.getElementById('gar3dLd'), tx = document.getElementById('gar3dTx'), fr = null, tm = 0;
+  function kapat(){
+    clearTimeout(tm); if (fr) { fr.remove(); fr = null; }
+    ov.classList.remove('on'); document.body.classList.remove('gar3d-on'); var sc = document.getElementById('snowCanvas'); if (sc) sc.style.display = '';
+  }
+  window.openGar3d = function(car, mek){
+    if (fr) return;
+    if (!myUsername) { alert('Önce sisteme giriş yapmalısın.'); return; }
+    document.getElementById('modOverlay').classList.add('hidden'); document.getElementById('garageOverlay').classList.add('hidden'); document.body.classList.remove('menu-open');
+    tx.textContent = '🔧 Garaj açılıyor…'; ld.style.display = 'flex'; ov.classList.add('on'); document.body.classList.add('gar3d-on');
+    var sc = document.getElementById('snowCanvas'); if (sc) sc.style.display = 'none';
+    fr = document.createElement('iframe'); fr.title = 'Dış modifiye garajı'; fr.allow = 'autoplay; fullscreen';
+    fr.onload = function(){ setTimeout(function(){ try { if (fr && !fr.contentDocument.documentElement.classList.contains('garmod')) tx.textContent = 'Oyun dosyası (bolu3d.html) eski. Yenisi yüklenince garaj buradan açılır.'; } catch (e) {} }, 400); };
+    fr.src = '/bolu3d.html?garaj=' + encodeURIComponent(typeof car === 'string' ? car : '') + (mek ? '&mek=1' : ''); ov.insertBefore(fr, ld);
+    tm = setTimeout(function(){ tx.textContent = 'Garaj hâlâ açılmadı. İnternetin yavaş olabilir, biraz daha bekle ya da vazgeçip tekrar dene.'; }, 25000);
+    try { history.pushState({ gar3d: 1 }, ''); } catch (e) {}
+  };
+  window.closeGar3d = function(){
+    if (!fr) return; kapat();
+    try { if (history.state && history.state.gar3d) history.back(); } catch (e) {}
+  };
+  window.addEventListener('popstate', function(){ if (fr) kapat(); });   // telefonda geri tuşu siteden çıkarmasın, garajı kapatsın
+  window.PTRK = {
+    sur: 4,   // köprü sürümü: 2 = motor pazarı, dyno, bakım; 3 = görevler, karakter; 4 = kaplama, resim, garaj odası
+    emit: function(ev, d, cb){
+      if (!/^(vis|kur|mek|motor|ayar|km|bakim|kar|kap|gorsel|oda)_|^(mod_buy|gorev_al)$/.test(ev) || !socket.connected) { if (cb) cb(null); return; }
+      socket.emit(ev, d, function(r){
+        if (r && typeof r.points === 'number') { myPoints = r.points; try { setPointsUi(); } catch (e) {} }
+        try { if (cb) cb(r); } catch (e) {}
+      });
+    },
+    points: function(){ return myPoints; },
+    ready: function(){ clearTimeout(tm); ld.style.display = 'none'; },
+    close: function(){ window.closeGar3d(); }
+  };
 })();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
